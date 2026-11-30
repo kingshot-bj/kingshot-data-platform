@@ -3,6 +3,7 @@
 // ・ログインしている人のトップ（renderHome のダッシュボード）は変えない。
 // ・数字は王国ページの分析と同じ「全王国の一覧」（kingdom-insights.js・isolate で1時間覚える）から作る。MightPulse は呼ばない。
 // ・「0人」「通信中」のような、ログインしていないと意味のない表示は出さない。
+import { a8Banner } from "./a8-banner.js";
 import { shell } from "./public-pages.js";
 import { REPORTS } from "./reports.js";
 import { GUIDE_LIST, GUIDE_LIST_EN } from "./guides.js";
@@ -116,6 +117,7 @@ ${kvk}
 <h2>EagleEyeでできること</h2><div class="feats">${feats}</div>
 <h2>データについて</h2><div class="about">ゲーム内の公開データを MightPulse の API から取得し、毎日更新しています。順位・比較・分析は EagleEye が計算したものです。EagleEye はキングショットの公式サイトではありません。<a href="/about">運営者情報</a></div>
 <div class="hcta"><b>自分の王国をもっと詳しく</b><p>無料登録すると、プレイヤーの比較やウォッチが使えます。</p><a href="/login">無料で登録する</a></div>
+${a8Banner()}
 <p class="hfoot"><a href="/guide">使い方</a>・<a href="/guides">イベントの基本</a>・<a href="/reports">データレポート</a>・<a href="/terms">利用規約</a>・<a href="/privacy">プライバシーポリシー</a>・<a href="/about">運営者情報</a></p>
 ${VISITOR_CSS}`;
   const jsonLd = { "@context": "https://schema.org", "@type": "WebSite", name: "EagleEye", url: origin + "/", inLanguage: "ja", description: "キングショット（KingShot）の王国・KvK・英雄のデータを毎日集めて比べられる非公式サイト" };
