@@ -3,6 +3,7 @@
 // table's total row; Town Center TG1–5 also match kingshotguide.org).
 // TG6–8 additionally need the refined material (英語版 Tempered Truegold).
 
+import { a8Banner } from "./a8-banner.js";
 import { webAppJsonLd, breadcrumbJsonLd } from "./seo.js";
 import { goldExplainer } from "./tool-explainers.js";
 
@@ -110,6 +111,7 @@ export function renderGoldCalculatorPage({ origin = "" } = {}) {
 <div id="gtotal" class="total" aria-live="polite"></div></section>
 <h2>Gごとの必要数</h2><div class="tbl"><table><thead><tr><th></th>${head}</tr></thead><tbody>${table}</tbody></table></div>
 ${goldExplainer()}
+${a8Banner()}
 <p class="note">数字は${GOLD_NAME}の必要数で、「+」は${REFINED_GOLD_NAME}です。戦争学院はG2から。各列の合計は表の合計行と一致し、役場のG1〜5は外部の資料（kingshotguide.org）とも一致しています。G6〜8はコミュニティ資料の値です。ゲームの更新で変わる場合があります。</p>
 <p class="note"><a href="/tools/gold-tech">黄金テクノロジー研究（T11）計算</a>・<a href="/tools/hero-shards">英雄の欠片計算</a>・<a href="/hero-catalog">英雄カタログ</a>もどうぞ。</p>
 <script>var __name=function(f){return f};(${goldClient.toString()})(${cfgJson});</script>`;

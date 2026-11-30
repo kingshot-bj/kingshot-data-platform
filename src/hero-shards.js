@@ -3,6 +3,7 @@
 // checked against kingshot.net, kingshotdata.com and kingshotalmanach.com
 // (all agree; total 1,065 to max) and confirmed in game by the operator.
 
+import { a8Banner } from "./a8-banner.js";
 import { HERO_SKILLS_JA } from "./hero-skills-ja.js";
 import { webAppJsonLd, breadcrumbJsonLd } from "./seo.js";
 import { heroShardExplainer } from "./tool-explainers.js";
@@ -259,6 +260,7 @@ ${account}
 ${cta}
 <h2>段階ごとの必要数</h2><div class="tbl"><table><thead><tr><th></th><th>段階1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>合計</th></tr></thead><tbody>${table}</tbody></table></div>
 ${heroShardExplainer()}
+${a8Banner()}
 <p class="note"><a href="/tools/gold" style="color:var(--ee-cyan)">黄金（G）の必要数計算</a>もあります。</p>
 <p class="note">★5まで合計1,065個。英雄の解放には別途10個（アマデウス20個・チェンコ40個との情報あり）。共通の欠片は同じレア度の英雄にだけ使えます（レジェンド＝金・エピック＝紫・レア＝青）。必要数の表はどのレア度も同じです。アマデウスとヘルガは専用の欠片のみ使用できます。数値とレア度はコミュニティ資料（kingshot.net・kingshotdata.com・kingshotguide.com・kingshotmastery.com）で照合し、ゲーム内で確認したものです。</p>
 <script>var __name=function(f){return f};(${shardClient.toString()})(${cfgJson});</script>`;
