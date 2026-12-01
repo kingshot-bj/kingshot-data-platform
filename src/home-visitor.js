@@ -115,10 +115,16 @@ ${kvk}
 <h2>イベントの基本</h2><div class="feats">${GUIDE_LIST.map(g => `<a class="ft" href="/guides/${g.slug}"><span class="ic">📖</span><span><b>${esc(g.title)}</b><small>${esc(g.lead)}</small></span></a>`).join("")}</div><p style="margin:8px 0 0;font-size:12px"><a href="/guides">イベントの基本の一覧 →</a></p>
 <h2>データレポート</h2><div class="feats">${REPORTS.map(r => `<a class="ft" href="/reports/${r.slug}"><span class="ic">📊</span><span><b>${esc(r.title)}</b><small>${esc(r.lead)}</small></span></a>`).join("")}</div><p style="margin:8px 0 0;font-size:12px"><a href="/reports" style="color:var(--ee-cyan)">レポートの一覧 →</a></p>
 <h2>EagleEyeでできること</h2><div class="feats">${feats}</div>
+<h2>EagleEyeの使い方とデータの見方</h2><div class="about">
+<p><b>1. 王国を調べる。</b>トップの検索欄に王国番号を入れると、総力・7日間の伸び・全王国の中での順位が分かります。順位だけでなく「開設から同じくらいの日数の王国」と並べて見られるので、新しい王国でも公平に強さを判断できます。</p>
+<p><b>2. 伸びで読む。</b>総力は古い王国ほど大きくなりがちです。EagleEyeでは7日間の伸びを毎日記録し、いま勢いのある王国を見つけやすくしています。伸びが急に止まった王国は、同盟の再編や主力の離脱など状況の変化を考えるきっかけになります。</p>
+<p><b>3. KvKは秘境の試練で比べる。</b>KvKの組み合わせは総力だけでは勝敗が読めません。両王国の1位の記録を秘境の試練6種類で比べ、どこで差がつくかを確認できます。</p>
+<p><b>4. 計算ツールで準備する。</b>英雄の欠片・黄金・黄金研究の計算ツールと英雄カタログは、ログインなしで使えます。育成の優先順位を決める前の見積もりにどうぞ。</p>
+<p><b>5. 登録するともっと便利に。</b>無料登録すると、プレイヤー詳細の確認、最大6人の比較、ウォッチ（変化の追跡）が使えます。詳しい用語や画面の見方は<a href="/guide">使い方</a>にまとめています。</p></div>
 <h2>データについて</h2><div class="about">ゲーム内の公開データを MightPulse の API から取得し、毎日更新しています。順位・比較・分析は EagleEye が計算したものです。EagleEye はキングショットの公式サイトではありません。<a href="/about">運営者情報</a></div>
 <div class="hcta"><b>自分の王国をもっと詳しく</b><p>無料登録すると、プレイヤーの比較やウォッチが使えます。</p><a href="/login">無料で登録する</a></div>
 ${a8Banner()}
-<p class="hfoot"><a href="/guide">使い方</a>・<a href="/guides">イベントの基本</a>・<a href="/reports">データレポート</a>・<a href="/terms">利用規約</a>・<a href="/privacy">プライバシーポリシー</a>・<a href="/about">運営者情報</a></p>
+<p class="hfoot"><a href="/guide">使い方</a>・<a href="/guides">イベントの基本</a>・<a href="/reports">データレポート</a>・<a href="/terms">利用規約</a>・<a href="/privacy">プライバシーポリシー</a>・<a href="/about">運営者情報</a>・<a href="/support">お問い合わせ</a></p>
 ${VISITOR_CSS}`;
   const jsonLd = { "@context": "https://schema.org", "@type": "WebSite", name: "EagleEye", url: origin + "/", inLanguage: "ja", description: "キングショット（KingShot）の王国・KvK・英雄のデータを毎日集めて比べられる非公式サイト" };
   return shell({
@@ -149,8 +155,14 @@ function renderVisitorHomeEn({ origin = "", highlights = null, kvkSeason = null 
 ${week}
 ${kvk}
 <h2>What you can do</h2><div class="feats">${feats}</div>
+<h2>How to use EagleEye</h2><div class="about">
+<p><b>Look up a kingdom.</b> Enter a kingdom number to see its power, 7-day growth and rank among all kingdoms, alongside kingdoms of a similar age so newer kingdoms are judged fairly.</p>
+<p><b>Read growth, not just power.</b> Power favors old kingdoms, so we record 7-day growth every day to show which kingdoms have momentum.</p>
+<p><b>Compare KvK by Mystic Trial.</b> Power alone rarely predicts a matchup; we compare each kingdom's top records across all six Mystic Trials.</p>
+<p><b>Plan with the calculators.</b> Hero shard, gold and gold research calculators and the hero catalog work without logging in.</p></div>
 <h2>About the data</h2><div class="about">Public in-game data is collected daily through the MightPulse API. Rankings, comparisons and analysis are calculated by EagleEye. EagleEye is not an official Kingshot site. Most pages are still in Japanese; English pages are being added step by step.</div>
 <div class="hcta"><b>See more of your own kingdom</b><p>Sign up for free (Discord or Google) to compare governors and use the watchlist.</p><a href="/login?next=%2Fen">Sign up for free</a></div>
+<p class="hfoot"><a href="/en/guides">Event basics</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/about">About</a> · <a href="/support">Contact</a></p>
 ${VISITOR_CSS}`;
   const jsonLd = { "@context": "https://schema.org", "@type": "WebSite", name: "EagleEye", url: origin + "/en", inLanguage: "en", description: "Unofficial site that collects Kingshot kingdom, KvK and hero data every day so you can compare them." };
   return shell({
