@@ -88,8 +88,8 @@ const CSS = `<style>.mc-grid{display:grid;gap:12px}.mc-card{padding:14px 16px;bo
 article>p,article>ul>li{font-size:14px;line-height:1.85}article>ul{padding-left:20px}.mc-note{margin-top:22px;font-size:11px;color:var(--ee-subtext);line-height:1.7}</style>`;
 
 function card(m) {
-  const items = m.skills.map(s => `<li${s.expertise ? ' class="ex"' : ""}>${s.expertise ? "専門：" : ""}${esc(s.effect)}<small>${esc(s.en)}</small></li>`).join("");
-  return `<section class="mc-card" id="${esc(m.en.toLowerCase())}"><h2>${esc(m.name)}<small>${esc(m.en)}</small></h2><div class="mc-tags"><span>${esc(m.area)}</span><span>${esc(masterArrival(m.name))}</span></div><ul>${items}</ul>${m.guide ? `<p style="margin:8px 0 0;font-size:13px"><a href="${esc(m.guide)}">関係するイベントの解説を読む →</a></p>` : ""}</section>`;
+  const items = m.skills.map(s => `<li${s.expertise ? ' class="ex"' : ""}>${s.expertise ? "専門：" : ""}${esc(s.effect)}</li>`).join("");
+  return `<section class="mc-card" id="${esc(m.en.toLowerCase())}"><h2>${esc(m.name)}</h2><div class="mc-tags"><span>${esc(m.area)}</span><span>${esc(masterArrival(m.name))}</span></div><ul>${items}</ul>${m.guide ? `<p style="margin:8px 0 0;font-size:13px"><a href="${esc(m.guide)}">関係するイベントの解説を読む →</a></p>` : ""}</section>`;
 }
 
 export function renderMasterCatalogPage({ origin = "" } = {}) {
@@ -121,7 +121,7 @@ export function renderMasterCatalogPage({ origin = "" } = {}) {
 
 <div class="mc-grid">${MASTERS.map(card).join("")}</div>
 
-<p class="mc-note">この表は、攻略サイト（kingshotmastery.com・kingshot.net・kingshotguide.org）のデータを EagleEye が読み比べ、一致している内容をまとめたものです（${MASTER_CATALOG_DATE} 時点）。マスターの名前は英語版の名前をもとにした EagleEye の表記で、スキル名は英語版の名前です。スキルの数値はアップデートで変わることがあります。いちばん新しい内容は、ゲーム内のマスター学院の画面で確かめてください。EagleEye はキングショットの非公式サービスです。</p></article>`;
+<p class="mc-note">EagleEye 調べ（${MASTER_CATALOG_DATE} 時点）。スキルの内容はアップデートで変わることがあります。EagleEye はキングショットの非公式サービスです。</p></article>`;
   const jsonLd = origin ? { "@context": "https://schema.org", "@graph": [
     { "@type": "Article", headline: "キングショット マスターカタログ", description: "キングショットの10人のマスターの担当分野・来る時期・スキル。", datePublished: MASTER_CATALOG_DATE, dateModified: MASTER_CATALOG_DATE, inLanguage: "ja", author: { "@type": "Organization", name: "EagleEye" }, publisher: { "@type": "Organization", name: "EagleEye" }, mainEntityOfPage: canonical },
     { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "EagleEye", item: origin + "/" }, { "@type": "ListItem", position: 2, name: "マスターカタログ", item: canonical }] }

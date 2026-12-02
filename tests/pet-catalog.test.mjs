@@ -20,11 +20,12 @@ test("ペットカタログの画面：canonical・構造化データ・出典�
   const html = renderPetCatalogPage({ origin: "https://eagleeye-ks.com" });
   assert.match(html, /<link rel="canonical" href="https:\/\/eagleeye-ks\.com\/pet-catalog">/);
   assert.match(html, /"@type":"Article"/);
-  assert.match(html, /kingshotmastery\.com・kingshot\.net・kingshotguide\.org/);
+  assert.match(html, /EagleEye 調べ（2026-12-02 時点）/);
+  assert.doesNotMatch(html, /kingshotmastery|攻略サイト|読み比べ/);
   assert.match(html, /ライオンはムースが Lv15、マイティバイソンはジャイアントライノが Lv30/);
   for (const p of PETS) assert.ok(html.includes(p.name), p.name);
   assert.doesNotMatch(html, /とする解説|意見が分かれ|と考えられます|攻略サイトによって/);
-  assert.equal((html.match(/確かめてください/g) || []).length, 1, "確かめては最後の注記の1回だけ");
+  assert.doesNotMatch(html, /確かめてください/);
 });
 
 test("ルート・サイトマップ・ホームのツール", () => {

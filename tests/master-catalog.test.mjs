@@ -18,15 +18,16 @@ test("マスターカタログ：10人・各5スキル（最初が専門）・�
   assert.match(masterArrival("キャサリン"), /2026年11月9日から/);
 });
 
-test("マスターカタログの画面：canonical・構造化データ・言い切り・注記で名前の表記を説明", () => {
+test("マスターカタログの画面：canonical・構造化データ・言い切り・「EagleEye 調べ」だけで出典の細かい説明はしない", () => {
   const html = renderMasterCatalogPage({ origin: "https://eagleeye-ks.com" });
   assert.match(html, /<link rel="canonical" href="https:\/\/eagleeye-ks\.com\/master-catalog">/);
   assert.match(html, /"@type":"Article"/);
   assert.match(html, /最初に来るのは必ずヴァローラ/);
-  assert.match(html, /英語版の名前をもとにした EagleEye の表記/);
+  assert.match(html, /EagleEye 調べ（2026-12-02 時点）/);
+  assert.doesNotMatch(html, /kingshotmastery|攻略サイト|読み比べ/);
   for (const m of MASTERS) assert.ok(html.includes(`id="${m.en.toLowerCase()}"`), m.en);
   assert.doesNotMatch(html, /とする解説|意見が分かれ|と考えられます|攻略サイトによって/);
-  assert.equal((html.match(/確かめてください/g) || []).length, 1);
+  assert.doesNotMatch(html, /確かめてください/);
 });
 
 test("ルート・サイトマップ・ホーム", () => {

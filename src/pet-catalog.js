@@ -46,7 +46,7 @@ article p,article li{font-size:14px;line-height:1.85}article ul{padding-left:20p
 
 function card(p) {
   const meta = [`最大 Lv${p.maxLevel}`, `スキル最大 Lv${p.maxSkill}`, p.duration ? `持続 ${p.duration}` : "", `クールタイム ${p.cooldown}時間`].filter(Boolean);
-  return `<div class="pc-card"><h3>${esc(p.name)}<small>${esc(p.en)}</small></h3><p>スキル（最大）：<b>${esc(p.effect)}</b></p><div class="pc-meta">${meta.map(m => `<span>${esc(m)}</span>`).join("")}</div></div>`;
+  return `<div class="pc-card"><h3>${esc(p.name)}</h3><p>スキル（最大）：<b>${esc(p.effect)}</b></p><div class="pc-meta">${meta.map(m => `<span>${esc(m)}</span>`).join("")}</div></div>`;
 }
 
 export function renderPetCatalogPage({ origin = "" } = {}) {
@@ -88,7 +88,7 @@ ${sections}
 <p>EagleEye の全王国の集計（2026-12-01〜02 時点）で、この30日でいちばん伸びた総力の項目が「ペット戦力」だった王国の割合は、開設90日以内で${share(pet[0])}、91〜180日で${share(pet[1])}、181〜365日で${share(pet[2])}、366〜500日で${share(pet[3])}、501日以降で${share(pet[4])}でした。新しい世代のペットが来る開設500日までは一定の割合がありますが、501日を過ぎると大きく減ります（<a href="/reports/power-growth-breakdown-2026-12">この30日で総力のどこが伸びた？</a>）。</p>
 <p>王国ページの「この30日の動き」で、自分の王国でペット戦力がどれくらい伸びているかを見られます。</p>
 
-<p class="pc-note">この表は、攻略サイト（kingshotmastery.com・kingshot.net・kingshotguide.org）のデータを EagleEye が読み比べ、一致している内容をまとめたものです（${PET_CATALOG_DATE} 時点）。スキルの数値はアップデートで変わることがあります。いちばん新しい内容は、ゲーム内のペットの画面で確かめてください。EagleEye はキングショットの非公式サービスです。</p></article>`;
+<p class="pc-note">EagleEye 調べ（${PET_CATALOG_DATE} 時点）。スキルの数値はアップデートで変わることがあります。EagleEye はキングショットの非公式サービスです。</p></article>`;
   const jsonLd = origin ? { "@context": "https://schema.org", "@graph": [
     { "@type": "Article", headline: "キングショット ペットカタログ", description: "キングショットの全14匹のペットの解放時期・最大レベル・スキルの効果。", datePublished: PET_CATALOG_DATE, dateModified: PET_CATALOG_DATE, inLanguage: "ja", author: { "@type": "Organization", name: "EagleEye" }, publisher: { "@type": "Organization", name: "EagleEye" }, mainEntityOfPage: canonical },
     { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "EagleEye", item: origin + "/" }, { "@type": "ListItem", position: 2, name: "ペットカタログ", item: canonical }] }

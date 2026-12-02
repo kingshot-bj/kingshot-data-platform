@@ -9,7 +9,7 @@
 
 // 2026-12-02：ペットの解放日を kingshotmastery.com・kingshotguide.org・kingshot.net と照合し、範囲を出典の幅に合わせた。
 // マスターは「4人が95〜115日」ではなく10人が4回に分けて来る（kingshotmastery.com のサーバータイムライン・3サイトで10人の名前が一致）。
-export const KINGDOM_TIMELINE_SOURCE = "コミュニティ資料「Kingdom Journey (Server Timeline)」（2026-05-25更新、作成：K162 Pandafather / K1 Sgt Slayer ほか）と kingshotmastery.com のサーバータイムライン（2026-12-02 確認）";
+export const KINGDOM_TIMELINE_SOURCE = "コミュニティ資料「Kingdom Journey (Server Timeline)」（2026-05-25更新、作成：K162 Pandafather / K1 Sgt Slayer ほか）";
 
 // [fromDay, toDay, category, title, detail]
 export const KINGDOM_TIMELINE = Object.freeze([

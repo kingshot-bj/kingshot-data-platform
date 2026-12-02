@@ -16,7 +16,7 @@ const ageLabel = label => String(label).replace(/^(\d+)〜(\d+)日$/, "$1–$2 d
 const bar = (label, value, max, text) => `<div class="rbar"><span>${esc(label)}</span><i style="width:${Math.max(2, Math.round(value / max * 100))}%"></i><b>${esc(text)}</b></div>`;
 const kLink = kid => `<a href="/k/${kid}">Kingdom ${kid}</a>`;
 
-const SOURCE_NOTE = `<p class="rnote">Data: public in-game data EagleEye collected from MightPulse (kingdom totals as of ${REPORT_DATE}; Mystic Trial records collected Nov 3–7 for KvK Season 23 matchups, plus records collected on Nov 16). EagleEye is not an official Kingshot site. How the numbers are read is EagleEye's view, not a statement about how the game works.</p>`;
+const SOURCE_NOTE = `<p class="rnote">Data: public in-game data collected by EagleEye (kingdom totals as of ${REPORT_DATE}; Mystic Trial records from around Nov 3–16). EagleEye is an unofficial Kingshot service.</p>`;
 
 function body1() {
   const rows = MYSTIC_STATS.map(s => `<tr><th>${esc(trial(s))}</th><td>${esc(st(s.p50))}</td><td>${esc(st(s.p90))}</td><td>${esc(st(s.p99))}</td><td><b>${esc(st(s.max))}</b></td><td>${nf(s.n)}</td></tr>`).join("");
@@ -87,7 +87,7 @@ ${GROWTH_BUCKETS.map(b => bar(ageLabel(b.label), b.gainPct, maxPct, b.gainPct.to
 }
 
 
-const SOURCE_NOTE_2026_12 = `<p class="rnote">Data: the kingdom pages of all 2,650 kingdoms on EagleEye (compiled ${REPORT_DATE_2026_12}). The underlying numbers are public in-game data EagleEye collected from MightPulse: total power and "the last 30 days" are as of Dec 1–2, 2026, and the top 5 alliances and top 10 players are as of the date shown next to each heading on the kingdom page. EagleEye is not an official Kingshot site. How the numbers are read is EagleEye's view and doesn't state game mechanics as fact.</p>`;
+const SOURCE_NOTE_2026_12 = `<p class="rnote">Data: EagleEye's totals for all 2,650 kingdoms (as of ${REPORT_DATE_2026_12}). EagleEye is an unofficial Kingshot service.</p>`;
 const ageLabel2 = label => ({ "〜90日": "Up to 90 days", "91〜180日": "91–180 days", "181〜365日": "181–365 days", "366〜500日": "366–500 days", "501日〜": "501+ days" }[label] || label);
 
 function body5() {
