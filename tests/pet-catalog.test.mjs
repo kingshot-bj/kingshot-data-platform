@@ -45,8 +45,17 @@ test("ペットカタログ：ゲーム内の名前・画像（無いペット�
   assert.equal(withIcon.length, 11);
   for (const p of withIcon) {
     assert.ok(existsSync(new URL("../public" + p.icon, import.meta.url)), p.icon);
-    assert.ok(html.includes(`<img class="pc-pic" src="${p.icon}" alt="${p.name}"`), p.name);
+    assert.ok(html.includes(`hero-avatar-image" src="${p.icon}" alt="${p.name}"`), p.name);
   }
-  assert.equal((html.match(/pc-pic pc-none/g) || []).length, 3, "第6・7世代はまだ画像なし");
+  assert.equal((html.match(/pet-avatar-none" aria-hidden/g) || []).length, 6, "第6・7世代はまだ画像なし（一覧と詳細で 2 回ずつ）");
   assert.match(html, /権利は Century Games に帰属/);
+});
+
+test("ペットカタログは英雄カタログと同じ形（共通の見た目・検索・世代の区切り・開くカード）", async () => {
+  const { CATALOG_CSS } = await import("../src/hero-catalog-page.js");
+  const html = renderPetCatalogPage({ origin: "https://eagleeye-ks.com" });
+  assert.ok(html.includes(CATALOG_CSS), "英雄カタログと同じ CSS");
+  for (const part of ['class="hero"', 'id="hero-search"', 'class="gen-head"', '<details class="hero-card">', 'class="skill-card"']) assert.ok(html.includes(part), part);
+  assert.equal((html.match(/class="hero-item"/g) || []).length, 14);
+  assert.match(html, /pet-rarity r-SSR">SSR</);
 });

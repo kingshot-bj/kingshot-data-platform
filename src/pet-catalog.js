@@ -8,7 +8,7 @@
 // ・ペットの日本語名はゲーム内の表記（2026-12-02）。第1〜5世代は主人のゲーム画面と altema で一致。第6・7世代（巨大白獅子・巨大戦象・
 //   巨大ウォーベアー）は主人のサーバーにまだ出ていないので altema の表記（jarvis-core#134）。ゲーム内のスキル名（日本語）はまだ出さない。
 // ・ペットの画像は、主人のゲーム画面のスクリーンショットから切り出したもの（public/assets/eagleeye/pets/）。無いペットは足跡の印を出す。
-import { shell } from "./public-pages.js";
+import { CATALOG_CSS } from "./hero-catalog-page.js";
 import { KINGDOM_TIMELINE } from "./kingdom-timeline.js";
 import { GROWTH_PARTS_2026_12 } from "./reports.js";
 
@@ -42,36 +42,52 @@ export function petGeneration(gen) {
 }
 const dayText = g => !g ? "" : g.from === g.to ? `${g.from}日` : `${g.from}〜${g.to}日`;
 
-const CSS = `<style>.pc-gen{margin:22px 0 8px;font-size:18px}.pc-gen small{font-size:12px;font-weight:600;color:var(--ee-subtext);margin-left:6px}
-.pc-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.pc-card{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start;padding:12px 14px;border:1px solid var(--ee-border-soft);border-radius:14px;background:var(--ee-panel)}
-.pc-pic{width:72px;height:72px;border-radius:12px;object-fit:cover;background:var(--ee-panel-deep,var(--ee-bg))}.pc-none{display:grid;place-items:center;font-size:28px;opacity:.45}
-.pc-card h3{margin:0;font-size:16px}.pc-card h3 small{font-size:11px;font-weight:600;color:var(--ee-subtext);margin-left:6px}.pc-card p{margin:6px 0 0;font-size:14px;line-height:1.7}
-.pc-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pc-meta span{padding:2px 8px;border-radius:999px;border:1px solid var(--ee-border);font-size:12px;color:var(--ee-subtext)}
-.pc-table{overflow-x:auto;margin:8px 0}.pc-table table{width:100%;border-collapse:collapse;font-size:13px}.pc-table th,.pc-table td{padding:7px 6px;border-bottom:1px solid var(--ee-border-soft);text-align:left;white-space:nowrap}
-article p,article li{font-size:14px;line-height:1.85}article ul{padding-left:20px}.pc-note{margin-top:22px;font-size:11px;color:var(--ee-subtext);line-height:1.7}</style>`;
+// ゲーム内で見えるレア度（主人のゲーム画面 2026-12-02。グレイウルフには印が無い。第6・7世代はまだ見ていないので出さない）
+const RARITY = Object.freeze({ "Lynx": "N", "Bison": "N", "Cheetah": "R", "Moose": "R", "Lion": "SR", "Grizzly Bear": "SR", "Giant Rhino": "SSR", "Mighty Bison": "SSR", "Great Moose": "SSR", "Alpha Black Panther": "SSR" });
 
-function card(p) {
-  const meta = [`最大 Lv${p.maxLevel}`, `スキル最大 Lv${p.maxSkill}`, p.duration ? `持続 ${p.duration}` : "", `クールタイム ${p.cooldown}時間`].filter(Boolean);
-  const pic = p.icon
-    ? `<img class="pc-pic" src="${esc(p.icon)}" alt="${esc(p.name)}" width="72" height="72" loading="lazy" decoding="async">`
-    : `<span class="pc-pic pc-none" aria-hidden="true">🐾</span>`;
-  return `<div class="pc-card">${pic}<div><h3>${esc(p.name)}</h3><p>スキル（最大）：<b>${esc(p.effect)}</b></p><div class="pc-meta">${meta.map(m => `<span>${esc(m)}</span>`).join("")}</div></div></div>`;
+// 英雄カタログと同じ形（2026-12-02 主人「英雄カタログと形式を統一しようぜ」）：見出し・検索・世代ごとの区切り・開くと詳細が出るカード。
+const PET_CSS = `.pet-rarity{display:inline-flex;align-items:center;padding:1px 6px;border:1px solid var(--border);border-radius:999px;background:rgba(240,199,94,.1);color:var(--gold);font-size:10px;font-weight:900;line-height:1.3}
+.pet-rarity.r-N{color:#86efac;background:rgba(134,239,172,.08)}.pet-rarity.r-R{color:#7dd3fc;background:rgba(125,211,252,.08)}.pet-rarity.r-SR{color:#d8b4fe;background:rgba(216,180,254,.1)}
+.pet-avatar-none{font-size:20px;opacity:.55}.guide{margin-top:22px;padding:18px 16px;border:1px solid var(--border);border-radius:18px;background:var(--panel)}.guide h2{font-size:16px;margin:18px 0 8px}.guide h2:first-child{margin-top:0}
+.guide p,.guide li{font-size:13.5px;line-height:1.85;color:#c3d2e2}.guide b{color:var(--text)}.guide ul{padding-left:20px;margin:6px 0}.guide table{width:100%;border-collapse:collapse;font-size:12.5px}.guide th,.guide td{padding:7px 6px;border-bottom:1px solid var(--border);text-align:left}.guide th{white-space:nowrap}.guide .tbl{overflow-x:auto}`;
+
+function avatar(p, large = false) {
+  const cls = "hero-avatar" + (large ? " hero-avatar-large" : "");
+  return p.icon
+    ? `<img class="${cls} hero-avatar-image" src="${esc(p.icon)}" alt="${esc(p.name)}" width="${large ? 62 : 46}" height="${large ? 62 : 46}" loading="lazy" decoding="async">`
+    : `<span class="${cls} pet-avatar-none" aria-hidden="true">🐾</span>`;
+}
+
+function petItem(p) {
+  const rarity = RARITY[p.en] ? `<span class="pet-rarity r-${RARITY[p.en]}">${RARITY[p.en]}</span>` : "";
+  const skill = `<article class="skill-card"><div class="skill-card-top long"><div><span class="skill-kind">SKILL</span><h4>スキル（最大 Lv${p.maxSkill}）</h4></div>`
+    + `<div class="skill-values"><span><small>持続</small><b>${esc(p.duration || "すぐ")}</b></span><i>·</i><span><small>クールタイム</small><b>${p.cooldown}時間</b></span></div></div>`
+    + `<p>${esc(p.effect)}</p></article>`;
+  const stats = `<article class="skill-card"><div class="skill-card-top long"><div><span class="skill-kind">GROWTH</span><h4>育成</h4></div>`
+    + `<div class="skill-values"><span><small>最大レベル</small><b>Lv${p.maxLevel}</b></span><i>·</i><span><small>世代</small><b>第${p.gen}世代</b></span></div></div>`
+    + `<p>レベルを上げると部隊の攻撃力・防御力が上がります。10レベルごとの段階でスキルのレベルが1上がります。</p></article>`;
+  const detail = `<div class="hero-detail-head">${avatar(p, true)}<div><p class="eyebrow">ペット</p><h2>${esc(p.name)}</h2><p class="hero-source">${esc(p.en)}</p></div></div>`
+    + `<section class="skill-group"><div class="group-heading"><h3>スキルと育成</h3><span>PET</span></div><div class="skill-grid">${skill}${stats}</div></section>`;
+  return `<div class="hero-item" data-gen="g${p.gen}" data-hero="${esc((p.name + " " + p.en).toLowerCase())}"><details class="hero-card"><summary>${avatar(p)}<span class="hero-card-copy"><span class="hero-card-title"><strong>${esc(p.name)}</strong>${rarity}</span><small>${esc(p.effect)}</small></span><span class="hero-open">詳細 <b>＋</b></span></summary><div class="hero-detail">${detail}</div></details></div>`;
 }
 
 export function renderPetCatalogPage({ origin = "" } = {}) {
   const canonical = origin + "/pet-catalog";
   const gens = [...new Set(PETS.map(p => p.gen))];
-  const sections = gens.map(gen => {
-    const g = petGeneration(gen);
-    return `<h2 class="pc-gen">第${gen}世代<small>王国の開設から${esc(dayText(g))}ごろ</small></h2><div class="pc-grid">${PETS.filter(p => p.gen === gen).map(card).join("")}</div>`;
+  const listHtml = gens.map(gen => {
+    const pets = PETS.filter(p => p.gen === gen);
+    return `<div class="gen-head" data-gen-head="g${gen}"><h3>第${gen}世代</h3><span>開設から${esc(dayText(petGeneration(gen)))}ごろ · ${pets.length}匹</span></div>${pets.map(petItem).join("")}`;
   }).join("");
   const timelineRows = gens.map(gen => `<tr><th>第${gen}世代</th><td>${esc(dayText(petGeneration(gen)))}</td><td>${esc(PETS.filter(p => p.gen === gen).map(p => p.name).join("・"))}</td></tr>`).join("");
   const pet = GROWTH_PARTS_2026_12;
   const share = b => Math.round(b.pet / b.n * 1000) / 10 + "%";
-  const body = `${CSS}<nav class="crumbs"><a href="/">EagleEye</a> › ペットカタログ</nav>
-<article><h1>キングショット ペットカタログ</h1><p class="lead">全14匹のペットの、解放される時期・最大レベル・スキルの効果（最大値）をまとめました。自分の王国でいつ次のペットが来るかは、<a href="/kingdoms">王国ページ</a>の「王国タイムライン」で分かります。</p>
-
-<h2>ペットの基本</h2>
+  const title = "キングショット ペットカタログ（全14匹の解放時期・スキル） | EagleEye";
+  const description = "キングショット（KingShot）の全14匹のペットについて、王国の開設から何日で解放されるか、最大レベル、スキルの効果（最大値）・持続・クールタイムをまとめました。";
+  const jsonLd = origin ? { "@context": "https://schema.org", "@graph": [
+    { "@type": "Article", headline: "キングショット ペットカタログ", description: "キングショットの全14匹のペットの解放時期・最大レベル・スキルの効果。", datePublished: PET_CATALOG_DATE, dateModified: PET_CATALOG_DATE, inLanguage: "ja", author: { "@type": "Organization", name: "EagleEye" }, publisher: { "@type": "Organization", name: "EagleEye" }, mainEntityOfPage: canonical },
+    { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "EagleEye", item: origin + "/" }, { "@type": "ListItem", position: 2, name: "ペットカタログ", item: canonical }] }
+  ] } : null;
+  const guide = `<section class="guide"><h2>ペットの基本</h2>
 <ul>
 <li><b>捕まえられるのは、王国の開設から55日たってから</b>です。自分の役場が18になっている必要もあります。</li>
 <li>ペットは<b>世代ごとに、王国の開設日数で解放</b>されます。自分の役場のレベルを上げても、早くは来ません。</li>
@@ -79,28 +95,29 @@ export function renderPetCatalogPage({ origin = "" } = {}) {
 <li>スキルは使うと効果が出て、クールタイムのあいだは使えません。第2世代のヘラジカ以降の戦闘スキルは、効果が<b>2時間</b>続きます。</li>
 <li><b>前のペットを育てておかないと捕まえられないペット</b>があります。ライオンはヘラジカが Lv15、巨大蛮牛はジャイアントライノが Lv30 になっている必要があります。</li>
 </ul>
-
 <h2>解放の時期</h2>
-<div class="pc-table"><table><thead><tr><th>世代</th><th>王国の開設日数</th><th>ペット</th></tr></thead><tbody>${timelineRows}</tbody></table></div>
+<div class="tbl"><table><thead><tr><th>世代</th><th>王国の開設日数</th><th>ペット</th></tr></thead><tbody>${timelineRows}</tbody></table></div>
 <p>日数は王国によって数日ずれます。英雄・マスター・黄金の解放もあわせて、<a href="/kingdom-timeline">王国タイムライン</a>にまとめています。</p>
-
-${sections}
-
 <h2>スキルの選び方の目安</h2>
 <ul>
 <li><b>戦闘の前に使うスキル</b>：ジャイアントライノ（攻撃力）・巨大黒豹（殺傷力）・巨大白獅子（防御力）・巨大戦象（HP）・巨大ウォーベアー（敵の防御力を下げる）は、効果が2時間続くので、KvK や集結の直前に使います。</li>
 <li><b>集結の兵数</b>：巨大ヘラジカは集結の兵数の上限を増やすので、集結を主催する人に向いています。巨大蛮牛は自分の部隊の兵数の上限を増やします。</li>
 <li><b>毎日使うスキル</b>：グレイウルフ（建設速度）・オオヤマネコ（領主体力）・チーター（ペットのエサ）・ライオン（荒野のアイテム）は、クールタイムが終わるたびに使います。</li>
 </ul>
-
 <h2>EagleEye のデータで見るペット</h2>
 <p>EagleEye の全王国の集計（2026-12-01〜02 時点）で、この30日でいちばん伸びた総力の項目が「ペット戦力」だった王国の割合は、開設90日以内で${share(pet[0])}、91〜180日で${share(pet[1])}、181〜365日で${share(pet[2])}、366〜500日で${share(pet[3])}、501日以降で${share(pet[4])}でした。新しい世代のペットが来る開設500日までは一定の割合がありますが、501日を過ぎると大きく減ります（<a href="/reports/power-growth-breakdown-2026-12">この30日で総力のどこが伸びた？</a>）。</p>
-<p>王国ページの「この30日の動き」で、自分の王国でペット戦力がどれくらい伸びているかを見られます。</p>
-
-<p class="pc-note">EagleEye 調べ（${PET_CATALOG_DATE} 時点）。スキルの数値はアップデートで変わることがあります。EagleEye はキングショットの非公式サービスです。ペットの画像はゲーム画面から切り出したもので、権利は Century Games に帰属します。</p></article>`;
-  const jsonLd = origin ? { "@context": "https://schema.org", "@graph": [
-    { "@type": "Article", headline: "キングショット ペットカタログ", description: "キングショットの全14匹のペットの解放時期・最大レベル・スキルの効果。", datePublished: PET_CATALOG_DATE, dateModified: PET_CATALOG_DATE, inLanguage: "ja", author: { "@type": "Organization", name: "EagleEye" }, publisher: { "@type": "Organization", name: "EagleEye" }, mainEntityOfPage: canonical },
-    { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "EagleEye", item: origin + "/" }, { "@type": "ListItem", position: 2, name: "ペットカタログ", item: canonical }] }
-  ] } : null;
-  return shell({ title: "キングショット ペットカタログ（全14匹の解放時期・スキル） | EagleEye", description: "キングショット（KingShot）の全14匹のペットについて、王国の開設から何日で解放されるか、最大レベル、スキルの効果（最大値）・持続・クールタイムをまとめました。", canonical, body, jsonLd, origin });
+<p>王国ページの「この30日の動き」で、自分の王国でペット戦力がどれくらい伸びているかを見られます。</p></section>`;
+  const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0a1424"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">`
+    + (origin ? `<link rel="canonical" href="${esc(canonical)}"><meta property="og:type" content="website"><meta property="og:site_name" content="EagleEye"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(canonical)}">` : "")
+    + (jsonLd ? '<script type="application/ld+json">' + JSON.stringify(jsonLd).replace(/</g, "\\u003c") + "</script>" : "")
+    + `<style>${CATALOG_CSS}${PET_CSS}</style></head><body><main class="catalog"><a class="back" href="/">← ホーム</a>`
+    + `<header class="hero"><p class="eyebrow">ペットカタログ</p><h1>キングショット ペット一覧</h1><p class="hero-copy">全14匹のペットを世代ごとに並べ、解放される時期・最大レベル・スキルの効果（最大値）をまとめました。ペット名で検索し、知りたいペットだけを開けます。</p>`
+    + `<div class="stats"><div class="stat"><b>${PETS.length}</b><span>収録ペット</span></div><div class="stat"><b>${gens.length}</b><span>世代</span></div><div class="stat"><b>55日</b><span>ペットの解放</span></div></div></header>`
+    + `<div class="search-wrap"><input class="search" id="hero-search" type="search" placeholder="ペット名で検索…" aria-label="ペット名で検索" autocomplete="off"></div>`
+    + `<div class="tool-links"><a class="shard-link" href="/kingdom-timeline">📅 ペットが来る時期（王国タイムライン） →</a><a class="shard-link" href="/master-catalog">🎓 マスターカタログ →</a></div>`
+    + `<div class="section-top"><h2>世代別のペット一覧</h2><span id="result-count">${PETS.length} 匹</span></div><section class="hero-list" id="hero-list">${listHtml}</section><div class="empty" id="empty">一致するペットが見つかりません。</div>`
+    + guide
+    + `<p class="footer-note">EagleEye 調べ（${PET_CATALOG_DATE} 時点）。スキルの数値はアップデートで変わることがあります。EagleEye はキングショットの非公式サービスです。ペットの画像はゲーム画面から切り出したもので、権利は Century Games に帰属します。</p></main>`
+    + `<script>(function(){const input=document.getElementById("hero-search"),cards=[...document.querySelectorAll(".hero-item")],count=document.getElementById("result-count"),empty=document.getElementById("empty");input.addEventListener("input",function(){const q=this.value.trim().toLocaleLowerCase("ja");let n=0;cards.forEach(card=>{const match=!q||card.dataset.hero.includes(q)||card.textContent.toLocaleLowerCase("ja").includes(q);card.classList.toggle("hidden",!match);if(match)n++;});document.querySelectorAll(".gen-head").forEach(h=>{h.classList.toggle("hidden",!cards.some(c=>c.dataset.gen===h.dataset.genHead&&!c.classList.contains("hidden")));});count.textContent=n+" 匹";empty.style.display=n?"none":"block";});const dets=cards.map(c=>c.querySelector("details"));dets.forEach((d,i)=>d.addEventListener("toggle",()=>{cards[i].classList.toggle("is-open",d.open);if(d.open)dets.forEach((o,j)=>{if(j!==i&&o.open){o.open=false;cards[j].classList.remove("is-open");}});}));})();</script></body></html>`;
+  return html;
 }
