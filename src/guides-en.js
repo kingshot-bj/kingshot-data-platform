@@ -8,16 +8,15 @@ export const GUIDES_EN = [
     points: ["Two alliances fight for one hour; the side with more points at the end wins", "Capturing and holding buildings is the core; kills, Baggage Trains and Undercellars also give points", "Troops must be home and idle when the battle starts"],
     body: d => `
 <h2>What kind of event is it?</h2>
-<p>Swordland Showdown is an event where <b>two alliances fight on a dedicated battlefield for one hour</b>. Battles take place on Sunday. Guides disagree on how often it runs (every two weeks vs every four weeks), so check the in-game info for the next one.</p>
-<p>Only <b>alliances near the top by alliance power</b> can take part (check the in-game info for the exact cutoff). Alliances register in units called <b>Legions</b>; an alliance can field up to two Legions, each with 30 combatants. Guides disagree on the number of substitutes (10 or 20).</p>
+<p>Swordland Showdown is an event where <b>two alliances fight on a dedicated battlefield for one hour</b>. Battles take place on Sunday.</p>
+<p>Only <b>alliances near the top by alliance power</b> can take part. Alliances register in units called <b>Legions</b>; an alliance can field up to two Legions, each with 30 combatants. Substitutes can be registered too.</p>
 
 <h2>Before the battle</h2>
 <ol>
 <li><b>Registration</b>: the alliance leader or R4s register members into a Legion. A member can only be in one Legion.</li>
-<li><b>Matchmaking</b>: the opponent is decided after registration. The criteria aren't published; guides point to things like the power of the top registered squads, win rates and the chosen time slot, and they don't agree.</li>
+<li><b>Matchmaking</b>: the opponent is decided after registration. The criteria aren't published.</li>
 <li><b>Battle (one hour)</b>: it starts in the time slot you chose.</li>
 </ol>
-<p>Schedules change by kingdom and round, so check the in-game event info for each one.</p>
 
 <h2>How the winner is decided</h2>
 <p>When the hour is up, <b>the alliance with more Relic Points wins</b>. The main sources of points are:</p>
@@ -63,18 +62,18 @@ export const GUIDES_EN = [
 <h2>Differences from the regular Swordland Showdown</h2>
 <ul>
 <li><b>Every week</b>: Swordland Showdown isn't weekly, but the league has a battle every week during the season.</li>
-<li><b>Opponents from other kingdoms</b>: matchups are made within a group of kingdoms (a zone). According to the official help, a league needs at least 16 registered Legions in the zone to open.</li>
+<li><b>Opponents from other kingdoms</b>: matchups are made within a group of kingdoms (a zone). A league needs at least 16 registered Legions in the zone to open.</li>
 <li><b>Groups of similar strength</b>: Legions are split into tiers by squad power ranking.</li>
 <li><b>League points from every battle</b>: you earn points whether you win or lose (4 for a qualifier win, 2 for a loss), which decide the season ranking. Legions knocked out of the qualifiers continue in a separate points battle.</li>
 </ul>
 
 <h2>Season length and schedule</h2>
-<p>A season lasts about six weeks: about a week of setup, four weekly qualifier rounds on Sundays, then about two weeks of finals. The schedule isn't the same every time, so check the in-game info.</p>
+<p>A season lasts about six weeks: about a week of setup, four weekly qualifier rounds on Sundays, then about two weeks of finals.</p>
 <p><b>What EagleEye's data shows (as of ${d})</b>: among the kingdoms of EagleEye users whose schedule shows the league, the current season runs <b>October 30 – December 15 (about six and a half weeks)</b>. Weekly matches are split at 9:00 on Monday (Japan time, 00:00 UTC).</p>
 
 <h2>Which kingdoms and alliances can join</h2>
-<p>There are entry requirements such as Town Center level (check the official help or the in-game info for exact numbers). An alliance can register up to two Legions.</p>
-<p><b>What EagleEye's data shows (as of ${d}, 16 kingdoms)</b>: the league schedule appeared for kingdoms numbered 1524 and below, but not for kingdoms 1910 and above. Newer kingdoms may not be part of the league yet (treat this as a rough guide — it's a small sample).</p>
+<p>An alliance can register up to two Legions.</p>
+<p><b>What EagleEye's data shows (as of ${d}, 16 kingdoms)</b>: the league schedule appeared for kingdoms numbered 1524 and below, but not for kingdoms 1910 and above.</p>
 
 <h2>What to prepare</h2>
 <ul>
@@ -112,7 +111,6 @@ export const GUIDES_EN = [
 <li>The result depends on <b>how long the opponent's King's Castle is occupied</b>. Occupation time is counted <b>per alliance</b>, so one alliance holding it for a long time beats two alliances from the same kingdom splitting the time.</li>
 <li>Holding the four turrets around the castle raises the Lethality of your troops in the castle, which gives an advantage.</li>
 </ul>
-<p>Start times and durations change by season, so check the in-game event info.</p>
 
 <h2>What to prepare</h2>
 <ul>
