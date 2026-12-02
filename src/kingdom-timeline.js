@@ -7,7 +7,9 @@
 // recorded daily with the growth history, and is advanced by the days elapsed
 // since that record.
 
-export const KINGDOM_TIMELINE_SOURCE = "コミュニティ資料「Kingdom Journey (Server Timeline)」（2026-05-25更新、作成：K162 Pandafather / K1 Sgt Slayer ほか）";
+// 2026-12-02：ペットの解放日を kingshotmastery.com・kingshotguide.org・kingshot.net と照合し、範囲を出典の幅に合わせた。
+// マスターは「4人が95〜115日」ではなく10人が4回に分けて来る（kingshotmastery.com のサーバータイムライン・3サイトで10人の名前が一致）。
+export const KINGDOM_TIMELINE_SOURCE = "コミュニティ資料「Kingdom Journey (Server Timeline)」（2026-05-25更新、作成：K162 Pandafather / K1 Sgt Slayer ほか）と kingshotmastery.com のサーバータイムライン（2026-12-02 確認）";
 
 // [fromDay, toDay, category, title, detail]
 export const KINGDOM_TIMELINE = Object.freeze([
@@ -16,24 +18,27 @@ export const KINGDOM_TIMELINE = Object.freeze([
   [55, 60, "pet", "第1世代ペット", "グレイウルフ・リンクス・バイソン"],
   [70, 70, "truegold", "黄金解放（G1〜3）", "黄金の時代"],
   [70, 80, "event", "王国の力（Kingdom of Power）", "参加資格の目安"],
-  [75, 80, "pet", "第2世代ペット", "チーター・ムース"],
-  [95, 115, "hero", "マスター", "パン・ヴァローラ・カシア・ローマン"],
+  [72, 80, "pet", "第2世代ペット", "チーター・ムース"],
+  [95, 115, "master", "マスター（最初の3人）", "ヴァローラ・パン・ローマン"],
   [105, 115, "pet", "第3世代ペット", "ライオン・グリズリー"],
   [105, 120, "hero", "第3世代 SSR英雄", "エリック・ペーラ・イェーガー"],
   [150, 150, "truegold", "黄金 G4・G5", "黄金の坩堝"],
+  [155, 155, "master", "マスター（4人目）", "カシア"],
   [190, 200, "hero", "第4世代 SSR英雄", "アルカ・マーゴ・ローザ"],
-  [195, 200, "pet", "第4世代ペット", "ジャイアントライノ・マイティバイソン"],
+  [190, 200, "pet", "第4世代ペット", "ジャイアントライノ・マイティバイソン"],
+  [197, 197, "master", "マスター（追加）", "新しいマスター2人"],
   [220, 220, "truegold", "戦争学院 T11", "T11兵士の研究が解放"],
   [270, 280, "hero", "第5世代 SSR英雄", "龍飛・スルード・ビビアン"],
-  [280, 280, "pet", "第5世代ペット", "グレートムース・アルファブラックパンサー"],
+  [270, 281, "pet", "第5世代ペット", "グレートムース・アルファブラックパンサー"],
+  [281, 281, "master", "マスター（追加）", "新しいマスター2人"],
   [315, 315, "truegold", "G6・G7・G8（精製黄金）", "超精錬"],
-  [350, 350, "pet", "第6世代ペット", "アイアンクラッド戦象・リーガルホワイトライオン"],
+  [350, 365, "pet", "第6世代ペット", "アイアンクラッド戦象・リーガルホワイトライオン"],
   [350, 360, "hero", "第6世代 SSR英雄", "トリトン・ソフィア・ヤン"],
   [440, 440, "hero", "第7世代 SSR英雄", "チャールズ・アイヴァ・レン&ロン"],
-  [440, 440, "pet", "第7世代ペット", "アイアンクラッド戦熊"]
+  [440, 449, "pet", "第7世代ペット", "アイアンクラッド戦熊"]
 ].map(([from, to, category, title, detail]) => Object.freeze({ from, to, category, title, detail })));
 
-const CATEGORY_LABEL = { hero: "英雄", pet: "ペット", truegold: "黄金・研究", event: "イベント" };
+const CATEGORY_LABEL = { hero: "英雄", pet: "ペット", master: "マスター", truegold: "黄金・研究", event: "イベント" };
 
 // Current age in days, advanced from the recorded value.
 export function currentKingdomAge(ageDays, recordedAt, now = Math.floor(Date.now() / 1000)) {
@@ -79,7 +84,7 @@ ${fullHref ? `<p class="tl-note"><a href="${esc(fullHref)}">タイムライン�
 <p class="tl-note">日数は目安で、サーバーにより前後します。出典：${esc(KINGDOM_TIMELINE_SOURCE)}。開設日数はMightPulseの王国データより。</p></section>`;
 }
 
-export const KINGDOM_TIMELINE_CSS = ".kingdom-timeline .tl-age{padding:12px 14px;border:1px solid var(--ee-border-soft,#1d344d);border-radius:var(--ee-radius-md,13px);background:var(--ee-panel,#0f2035);font-size:14px}.kingdom-timeline .tl-age strong{font-size:18px;color:var(--ee-cyan,#22d3ee)}.kingdom-timeline h3{margin:14px 0 6px;font-size:13px;color:var(--ee-subtext,#94a3b8)}.tl-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}.tl-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;padding:9px 12px;border:1px solid var(--ee-border-soft,#1d344d);border-radius:var(--ee-radius-md,13px);background:var(--ee-panel,#0f2035)}.tl-item b{font-size:14px}.tl-item small{grid-column:2;font-size:12px;color:var(--ee-subtext,#94a3b8)}.tl-item em{grid-column:2;font-style:normal;font-size:12px;font-weight:800;color:var(--ee-cyan,#22d3ee)}.tl-done .tl-item em{color:var(--ee-success,#22c55e)}.tl-tag{grid-row:1/4;align-self:start;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:900;background:var(--ee-panel-raised,#172a40);color:var(--ee-subtext,#94a3b8)}.tl-hero .tl-tag{background:#7c3aed;color:#fff}.tl-pet .tl-tag{background:#059669;color:#fff}.tl-truegold .tl-tag{background:#b45309;color:#fff}.tl-event .tl-tag{background:#be123c;color:#fff}.tl-all{margin-top:10px}.tl-all summary{cursor:pointer;font-size:13px;color:var(--ee-cyan,#22d3ee)}.tl-all .tl-list{margin-top:8px}.tl-note{font-size:11px;color:var(--ee-subtext,#94a3b8);line-height:1.6;margin-top:8px}";
+export const KINGDOM_TIMELINE_CSS = ".kingdom-timeline .tl-age{padding:12px 14px;border:1px solid var(--ee-border-soft,#1d344d);border-radius:var(--ee-radius-md,13px);background:var(--ee-panel,#0f2035);font-size:14px}.kingdom-timeline .tl-age strong{font-size:18px;color:var(--ee-cyan,#22d3ee)}.kingdom-timeline h3{margin:14px 0 6px;font-size:13px;color:var(--ee-subtext,#94a3b8)}.tl-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}.tl-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;padding:9px 12px;border:1px solid var(--ee-border-soft,#1d344d);border-radius:var(--ee-radius-md,13px);background:var(--ee-panel,#0f2035)}.tl-item b{font-size:14px}.tl-item small{grid-column:2;font-size:12px;color:var(--ee-subtext,#94a3b8)}.tl-item em{grid-column:2;font-style:normal;font-size:12px;font-weight:800;color:var(--ee-cyan,#22d3ee)}.tl-done .tl-item em{color:var(--ee-success,#22c55e)}.tl-tag{grid-row:1/4;align-self:start;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:900;background:var(--ee-panel-raised,#172a40);color:var(--ee-subtext,#94a3b8)}.tl-hero .tl-tag{background:#7c3aed;color:#fff}.tl-pet .tl-tag{background:#059669;color:#fff}.tl-master .tl-tag{background:#0e7490;color:#fff}.tl-truegold .tl-tag{background:#b45309;color:#fff}.tl-event .tl-tag{background:#be123c;color:#fff}.tl-all{margin-top:10px}.tl-all summary{cursor:pointer;font-size:13px;color:var(--ee-cyan,#22d3ee)}.tl-all .tl-list{margin-top:8px}.tl-note{font-size:11px;color:var(--ee-subtext,#94a3b8);line-height:1.6;margin-top:8px}";
 
 // 公開ページ用：タイムライン全体（どの王国にも共通の表）。
 export function renderKingdomTimelineTable() {

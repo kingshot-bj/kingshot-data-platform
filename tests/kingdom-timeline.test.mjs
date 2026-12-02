@@ -17,7 +17,7 @@ test("timeline splits milestones into reached / in window / upcoming", () => {
   assert.equal(s.upcoming[0].daysLeft, 20);
   const w = kingdomTimelineStatus(275);
   assert.ok(w.inWindow.some(m => m.title.startsWith("第5世代 SSR英雄")));
-  assert.equal(KINGDOM_TIMELINE.length, 20);
+  assert.equal(KINGDOM_TIMELINE.length, 23);
 });
 
 test("timeline section shows age, next unlocks with days left, and the source", () => {
@@ -34,4 +34,14 @@ test("growth summary records age_days; public page shows the timeline", () => {
   assert.match(html, /王国タイムライン/);
   assert.match(html, /開設321日目/);
   assert.match(html, /第6世代 SSR英雄[\s\S]*あと29日/);
+});
+
+test("マスターは10人が4回に分けて来る（カシアは最初の3人に入らない）・ペットの解放日は出典の幅", () => {
+  const masters = KINGDOM_TIMELINE.filter(m => m.category === "master");
+  assert.deepEqual(masters.map(m => [m.from, m.detail]), [[95, "ヴァローラ・パン・ローマン"], [155, "カシア"], [197, "新しいマスター2人"], [281, "新しいマスター2人"]]);
+  assert.ok(!KINGDOM_TIMELINE.some(m => m.category === "hero" && /マスター/.test(m.title)), "マスターを英雄に入れない");
+  const pet = gen => KINGDOM_TIMELINE.find(m => m.category === "pet" && m.title === `第${gen}世代ペット`);
+  assert.deepEqual([pet(2).from, pet(2).to], [72, 80]);
+  assert.deepEqual([pet(7).from, pet(7).to], [440, 449]);
+  assert.match(renderKingdomTimelineSection(160, { kid: 1 }), /カシア/);
 });
