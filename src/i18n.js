@@ -11,7 +11,8 @@ export const EN_PREVIEW_ROLES = Object.freeze(["OWNER", "ADMIN"]);
 export function canSeeEnglish(role) { return EN_PUBLIC || EN_PREVIEW_ROLES.includes(String(role || "").toUpperCase()); }
 
 // 英語版があるページ（日本語版のパス）。完全一致か、末尾が "*" なら前方一致。
-export const EN_PAGES = Object.freeze(["/", "/guides", "/guides/*"]);
+// 読み物は英語版がある記事だけ（guides-paths.js の GUIDE_SLUGS_EN と同じ・2026-12-02）。
+export const EN_PAGES = Object.freeze(["/", "/guides", "/guides/swordland-showdown", "/guides/swordland-summit-league", "/guides/kvk"]);
 
 export function hasEnglish(jaPath) {
   const p = String(jaPath || "/").replace(/\/+$/, "") || "/";

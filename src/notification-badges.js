@@ -152,7 +152,15 @@ function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+// 動作確認用の投稿（タイトルが「テスト」「てすと」「test」だけのもの）。ログインしていない人向けの公開版には出さない
+// （検索・AdSense の審査で「中身のないページ」に見えるため・2026-12-02）。ログイン中の画面には今まで通り出すので、削除はそこからできる。
+const PLACEHOLDER_NEWS_TITLE_RE = /^\s*(?:test|テスト|てすと)[\s\d!！。.]*$/i;
+export function isPlaceholderAnnouncement(item) {
+  return PLACEHOLDER_NEWS_TITLE_RE.test(String(item?.title ?? ""));
+}
+
 export function renderNewsPage(items, { canPost = false, isOwner = false, queued = [], viewerId = null, unreadSince = null, publicView = false, origin = "" } = {}) {
+  if (publicView) items = items.filter(item => !isPlaceholderAnnouncement(item));
   const fmt = at => new Date(Number(at) * 1000).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const canDelete = item => canPost && (isOwner || String(item.created_by || "") === String(viewerId || ""));
   const list = items.length ? items.map(item => {

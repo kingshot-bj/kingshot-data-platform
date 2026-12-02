@@ -21,6 +21,15 @@ const days = (a, b) => b ? `days ${a}–${b}` : `day ${a}`;
 const INITIALS = new Map([...NAME_EN].map(([ja, en]) => [[...ja].slice(0, 2).join(""), en.slice(0, 2)]));
 
 export const HEROES_EARLY = [
+  // 英雄ページの「星上げに必要な欠片」「登場の時期」（hero-pages.js・2026-12-02）。ほかの辞書より先に文ごと訳す。
+  [/<h2>星上げに必要な欠片<\/h2>/g, "<h2>Shards needed per star</h2>"],
+  [new RegExp("星は1つにつき6段階あり、段階ごとに欠片を使います。★5（最大）までの合計は([\\d,]+)個です。(" + NAMES + ")の(?:専用欠片だけが使えます（共通の欠片は使えません）|欠片のほか、(レジェンド|エピック|レア)共通（[金紫青]）の欠片も使えます)。★4→★5だけで全体の半分以上（(\\d+)個）を使うので、★4までと★5では必要な数が大きく違います。", "g"),
+    (m, total, n, r, half) => `Each star has six steps, and each step costs shards. Reaching ★5 (max) takes ${total} shards in total. ${r ? `${nameEn(n)}’s own shards and General ${RARITY[r]} shards can both be used.` : `Only ${nameEn(n)}’s own shards can be used (general shards can’t).`} ★4→★5 alone takes more than half of the total (${half}), so getting to ★4 and getting to ★5 are very different goals.`],
+  [/<th>星<\/th><th>必要な欠片<\/th><th>★0からの合計<\/th><th>段階ごと<\/th>/g, "<th>Star</th><th>Shards</th><th>Total from ★0</th><th>Per step</th>"],
+  [/今の星から目標までの数は(<a [^>]+>)欠片計算(<\/a>)で出せます。/g, "Get the number from your current star to your goal with the $1shard calculator$2."],
+  [/<h2>登場の時期<\/h2>/g, "<h2>When it appears</h2>"],
+  [new RegExp("(" + NAMES + ")は第(\\d+)世代 SSR英雄として、(?:王国の開設直後から|王国の開設から(\\d+)(?:〜(\\d+))?日目ごろに)登場します。(?:次の第(\\d+)世代（([^）]+)）は(\\d+)(?:〜(\\d+))?日目ごろの登場です。)?日数は目安で、王国によって前後します。自分の王国の開設日数は(<a [^>]+>)王国ページ(<\/a>)で確かめられます。", "g"),
+    (m, n, g, a, b, ng, names, na, nb, open, close) => `${nameEn(n)} is one of the Gen ${g} SSR heroes and ${a ? `appears around ${days(a, b)} after a kingdom opens` : "is available from the day a kingdom opens"}.${ng ? ` The next generation, Gen ${ng} (${names.split("・").map(nameEn).join(" · ")}), appears around ${days(na, nb)}.` : ""} Days are estimates and vary by kingdom. Check your kingdom’s server age on its ${open}kingdom page${close}.`],
   // 英雄ページの紹介文（heroSummary）
   [new RegExp("(" + NAMES + ")は(?:第(\\d+)世代の)?(レジェンド|エピック|レア)英雄(?:（(歩兵|騎兵|弓兵)）)?です。", "g"),
     (m, n, g, r, t) => `${nameEn(n)} is a ${g ? "Gen " + g + " " : ""}${RARITY[r]} hero${t ? " (" + TROOP[t] + ")" : ""}. `],

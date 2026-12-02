@@ -272,8 +272,29 @@ ${kingdomDataNote({ total: data.insights?.total })}`;
     ]
   };
   // データがまだない王国は検索に載せない（ページは見られる）。
-  const noindex = !latest && !players.length;
+  const noindex = (!latest && !players.length) || isThinKingdom({ age: data.age, hasMystic: Boolean(data.mystic?.stages?.length) });
   return shell({ title, description, canonical, body, jsonLd, origin, noindex });
+}
+
+// 中身が薄い王国ページ（開設60日未満で、秘境の試練の記録もない王国）は検索に載せない（ページは見られる）。
+// 開設直後の王国は、分析・この30日の動き・秘境の試練・タイムラインが出せず、どの王国も同じ文面に近くなるため（2026-12-02・AdSense の審査対応）。
+// noindex のページは canonical を出さないので、広告タグも入らない（adsense.js）。サイトマップも同じ条件で外す。
+export const THIN_KINGDOM_MIN_AGE = 60;
+export function isThinKingdom({ age = null, hasMystic = false } = {}) {
+  return !hasMystic && !(age != null && Number(age) >= THIN_KINGDOM_MIN_AGE);
+}
+
+// サイトマップに載せる王国：薄い王国を除く。全王国の集計・秘境の試練はどちらも isolate と共有キャッシュで覚えている値を使う
+// （どちらかが読めないときは、今まで通り全部載せる）。
+export async function loadIndexableKingdomIds(db) {
+  const [kids, stats, mystic] = await Promise.all([
+    loadPublicKingdomIds(db),
+    loadAllKingdomStats(db).catch(() => null),
+    loadAllMysticSummaries(db).catch(() => null)
+  ]);
+  if (!stats || !mystic?.map) return kids;
+  const ageByKid = new Map(stats.map(r => [r.kid, r.age]));
+  return kids.filter(kid => !isThinKingdom({ age: ageByKid.get(kid) ?? null, hasMystic: mystic.map.has(kid) }));
 }
 
 export async function loadPublicKingdomIds(db) {
@@ -349,7 +370,7 @@ export function renderAdsTxt(publisherId) {
 // （全部「今日」にすると、検索エンジンが更新日を信用しなくなる）。changefreq は Google が使わないので出さない。
 export function renderSitemapXml(origin, kids, today = new Date().toISOString().slice(0, 10), extraPaths = []) {
   const daily = [...extraPaths, "/", "/kingdoms", ...kids.map(k => `/k/${k}`)];
-  const fixed = ["/news", "/guide", "/hero-catalog", "/tools/hero-shards", "/tools/gold", "/tools/gold-tech", "/about", "/kingdom-timeline", ...REPORT_PATHS, ...GUIDE_PATHS, ...(EN_PUBLIC ? ["/en", ...GUIDE_PATHS_EN] : []), ...heroPagePaths()];
+  const fixed = ["/news", "/guide", "/hero-catalog", "/tools/hero-shards", "/tools/gold", "/tools/gold-tech", "/about", "/privacy", "/terms", "/kingdom-timeline", ...REPORT_PATHS, ...GUIDE_PATHS, ...(EN_PUBLIC ? ["/en", ...GUIDE_PATHS_EN] : []), ...heroPagePaths()];
   const urls = [...daily.map(p => `<url><loc>${esc(origin + p)}</loc><lastmod>${today}</lastmod></url>`), ...fixed.map(p => `<url><loc>${esc(origin + p)}</loc></url>`)];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }

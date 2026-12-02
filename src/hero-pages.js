@@ -7,7 +7,7 @@ import { HERO_SKILLS_JA } from "./hero-skills-ja.js";
 import { HERO_TROOPS_JA, skillCard, skillGroupLabel, heroSourceLineHtml } from "./hero-catalog-page.js";
 import { HERO_SLUGS } from "./hero-slugs.js";
 export { HERO_SLUGS };
-import { canonicalHeroName, heroRarity, isDedicatedShardHero, MAX_STEPS, shardsBetween, heroNameVariants } from "./hero-shards.js";
+import { canonicalHeroName, heroRarity, isDedicatedShardHero, MAX_STEPS, shardsBetween, heroNameVariants, SHARD_STEP_COSTS, RARITY_LABEL } from "./hero-shards.js";
 import { KINGDOM_TIMELINE } from "./kingdom-timeline.js";
 
 const BY_SLUG = Object.fromEntries(Object.entries(HERO_SLUGS).map(([name, slug]) => [slug, name]));
@@ -29,6 +29,30 @@ export function heroGeneration(name) {
   if (!m) return null;
   const gen = (m.title.match(/第(\d+)世代/) || [])[1];
   return { generation: gen ? Number(gen) : null, title: m.title, from: m.from, to: m.to, peers: m.detail.split(/[・（）、 ]/).filter(n => n && n !== display && !/英雄|ほか|SR|R$/.test(n)) };
+}
+
+// 次の世代の SSR 英雄（王国タイムラインから）。最新の世代なら null。
+export function nextHeroGeneration(gen) {
+  if (!gen?.generation) return null;
+  const m = KINGDOM_TIMELINE.find(item => item.category === "hero" && new RegExp("第" + (gen.generation + 1) + "世代").test(item.title));
+  return m ? { generation: gen.generation + 1, title: m.title, from: m.from, to: m.to, heroes: m.detail.split(/[・（）、 ]/).filter(n => n && !/英雄|ほか|SR|R$/.test(n)) } : null;
+}
+
+// 星ごとに必要な欠片（hero-shards.js の段階ごとの数から計算・2026-12-02）。
+export function heroShardTableHtml(name) {
+  const dedicated = isDedicatedShardHero(name);
+  const rarityKey = heroRarity(name);
+  let total = 0;
+  const rows = SHARD_STEP_COSTS.map((steps, i) => {
+    const n = steps.reduce((a, b) => a + b, 0);
+    total += n;
+    return `<tr><th>★${i}→★${i + 1}</th><td>${n.toLocaleString("ja-JP")}個</td><td>${total.toLocaleString("ja-JP")}個</td><td>${steps.join("・")}</td></tr>`;
+  }).join("");
+  const kind = dedicated ? `${esc(canonicalHeroName(name))}の専用欠片だけが使えます（共通の欠片は使えません）` : `${esc(canonicalHeroName(name))}の欠片のほか、${esc(RARITY_LABEL[rarityKey] || "")}の欠片も使えます`;
+  return `<section class="shard-table"><h2>星上げに必要な欠片</h2>
+<p>星は1つにつき6段階あり、段階ごとに欠片を使います。★5（最大）までの合計は${total.toLocaleString("ja-JP")}個です。${kind}。★4→★5だけで全体の半分以上（${SHARD_STEP_COSTS[4].reduce((a, b) => a + b, 0)}個）を使うので、★4までと★5では必要な数が大きく違います。</p>
+<div class="tbl"><table><thead><tr><th>星</th><th>必要な欠片</th><th>★0からの合計</th><th>段階ごと</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p class="note">今の星から目標までの数は<a href="/tools/hero-shards?hero=${encodeURIComponent(canonicalHeroName(name))}">欠片計算</a>で出せます。</p></section>`;
 }
 
 function iconFor(name, iconByName) {
@@ -92,6 +116,8 @@ export function renderHeroPage(name, { origin = "", iconByName = {}, signedIn = 
 <div class="actions">${cta}</div>
 ${groups.map(g => `<section class="skill-group"><h2>${esc(g.type)}<small>${(g.skills || []).length}個</small></h2><div class="skill-grid">${(g.skills || []).map(s => skillCard({ ...s, heroSource: data.source })).join("")}</div></section>`).join("")}
 <p class="note">スキル情報の出典：${heroSourceLineHtml(data)}。アップデートで数値や説明が変わることがあります。</p>
+${heroShardTableHtml(name)}
+${(() => { const next = nextHeroGeneration(gen); return gen ? `<section class="related"><h2>登場の時期</h2><p class="lead">${esc(display)}は${esc(gen.title)}として、${gen.from === 0 ? "王国の開設直後から" : `王国の開設から${gen.from === gen.to ? gen.from : gen.from + "〜" + gen.to}日目ごろに`}登場します。${next ? `次の第${next.generation}世代（${esc(next.heroes.join("・"))}）は${next.from === next.to ? next.from : next.from + "〜" + next.to}日目ごろの登場です。` : ""}日数は目安で、王国によって前後します。自分の王国の開設日数は<a href="/kingdoms">王国ページ</a>で確かめられます。</p></section>` : ""; })()}
 ${peers.length ? `<section class="related"><h2>同じ世代の英雄</h2><div class="chips">${peers.map(heroLink).join("")}</div></section>` : ""}
 ${sameTroop.length ? `<section class="related"><h2>同じ兵種の${esc(rarity)}英雄</h2><div class="chips">${sameTroop.map(heroLink).join("")}</div></section>` : ""}
 <p class="back"><a href="/hero-catalog">← 英雄カタログで全英雄を見る</a> · <a href="/kingdom-timeline">英雄が登場する時期（王国タイムライン）</a></p>`;
@@ -108,7 +134,7 @@ ${sameTroop.length ? `<section class="related"><h2>同じ兵種の${esc(rarity)}
 .lead{font-size:14px;line-height:1.7;margin:0 0 12px}.hp-facts{background:none;padding:0;border:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 12px}.hp-facts div{padding:10px 12px;border:1px solid var(--ee-border-soft);border-radius:12px;background:var(--ee-panel)}.hp-facts dt{font-size:11px;color:var(--ee-subtext)}.hp-facts dd{margin:2px 0 0;font-size:14px;font-weight:800}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.hp-btn{display:inline-block;padding:10px 14px;border-radius:12px;background:var(--ee-cyan);color:var(--ee-on-accent,#062033);font-weight:900;text-decoration:none;font-size:14px}.hp-btn.ghost{background:transparent;border:1px solid var(--ee-border);color:var(--ee-text)}
 .skill-group h2,.related h2{display:flex;align-items:baseline;gap:8px;margin:22px 0 8px;font-size:17px}.skill-group h2 small{font-size:12px;color:var(--ee-subtext);font-weight:600}.skill-grid{display:grid;gap:10px}.skill-card{padding:12px 14px;border:1px solid var(--ee-border-soft);border-radius:14px;background:var(--ee-panel)}.skill-card-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.skill-card-top.long{flex-direction:column}.skill-kind{font-size:10px;letter-spacing:.1em;color:var(--ee-subtext)}.skill-card h4{margin:2px 0 0;font-size:15px}.skill-values{display:flex;align-items:center;gap:6px;font-size:13px}.skill-values small{display:block;font-size:10px;color:var(--ee-subtext)}.skill-values b{color:var(--ee-cyan)}.skill-values i{font-style:normal;color:var(--ee-subtext)}.skill-card p{margin:8px 0 6px;font-size:13px;line-height:1.7}.skill-source a{font-size:11px;color:var(--ee-subtext)}
-.note{font-size:11px;color:var(--ee-subtext);line-height:1.6;margin-top:14px}.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--ee-border);background:var(--ee-panel);color:var(--ee-text);text-decoration:none;font-size:13px;font-weight:700}.back{margin-top:20px;font-size:13px}</style></head><body><main class="wrap">${body}</main></body></html>`;
+.shard-table p{font-size:14px;line-height:1.7}.tbl{overflow-x:auto}.tbl table{border-collapse:collapse;width:100%;font-size:13px}.tbl th,.tbl td{padding:6px 8px;border-bottom:1px solid var(--ee-border-soft);text-align:left;white-space:nowrap}.note{font-size:11px;color:var(--ee-subtext);line-height:1.6;margin-top:14px}.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--ee-border);background:var(--ee-panel);color:var(--ee-text);text-decoration:none;font-size:13px;font-weight:700}.back{margin-top:20px;font-size:13px}</style></head><body><main class="wrap">${body}</main></body></html>`;
 }
 
 export function renderHeroNotFoundPage() {

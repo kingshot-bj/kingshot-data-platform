@@ -8,7 +8,7 @@ import { renderSitemapXml } from "../src/public-pages.js";
 import { renderVisitorHome } from "../src/home-visitor.js";
 
 test("4本・URL の一覧はサイトマップ用と一致", () => {
-  assert.equal(REPORTS.length, 4);
+  assert.equal(REPORTS.length, 6);
   assert.deepEqual([...REPORT_PATHS], [...REPORT_PATHS_FROM_REPORTS]);
   const xml = renderSitemapXml("https://eagleeye-ks.com", [1]);
   for (const p of REPORT_PATHS) assert.ok(xml.includes(`<loc>https://eagleeye-ks.com${p}</loc>`), p);
@@ -55,4 +55,18 @@ test("一覧ページにも各レポートの主な結論を載せる（一覧�
     for (const f of r.findings) assert.ok(idx.includes(f.replace(/&/g, "&amp;")), f);
   }
   assert.match(idx, /総力が大きい方が秘境の試練でも上だった組は44\.8%/);
+});
+
+test("2026-12-02 のレポート2本：公開日・データの注記は記事ごと、数字は表と本文で同じ", () => {
+  for (const slug of ["power-growth-breakdown-2026-12", "alliance-concentration-2026-12"]) {
+    const html = renderReport(slug, { origin: "https://eagleeye-ks.com" });
+    assert.match(html, /2026-12-02 公開・EagleEye/);
+    assert.match(html, /"datePublished":"2026-12-02"/);
+    assert.match(html, /全2,650王国の王国ページ（2026-12-02 に集計）/);
+    assert.match(html, /強さとそのまま比例しません/);
+  }
+  assert.match(renderReport("kvk-s23-matchups", { origin: "https://x" }), /2026-11-16 公開/);
+  const html = renderReport("power-growth-breakdown-2026-12", { origin: "https://x" });
+  assert.match(html, /兵士戦力がいちばん伸びた王国が81\.3%/);
+  assert.match(html, /2,148王国中1,367王国・63\.6%/);
 });

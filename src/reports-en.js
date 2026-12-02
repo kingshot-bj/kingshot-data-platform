@@ -3,7 +3,7 @@
 // 日本語版の文を直したら、ここも同じように直す。
 import { shell } from "./public-pages.js";
 import { stageLabelFromValue } from "./kvk-mystic.js";
-import { REPORTS, REPORTS_CSS, REPORT_DATE, MYSTIC_STATS, COHORT, COHORT_EXAMPLES, KVK_S23, GROWTH_BUCKETS } from "./reports.js";
+import { REPORTS, REPORTS_CSS, REPORT_DATE, MYSTIC_STATS, COHORT, COHORT_EXAMPLES, KVK_S23, GROWTH_BUCKETS, REPORT_DATE_2026_12, GROWTH_PARTS_2026_12, GROWTH_PARTS_TOTAL_2026_12, ALLIANCE_CONCENTRATION_2026_12, ALLIANCE_CONCENTRATION_TOTAL_2026_12 } from "./reports.js";
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const st = v => stageLabelFromValue(Math.round(v)) || "—";
@@ -86,12 +86,68 @@ ${GROWTH_BUCKETS.map(b => bar(ageLabel(b.label), b.gainPct, maxPct, b.gainPct.to
 <p class="rlinks">See kingdoms growing this week in the kingdom ranking on <a href="/kingdoms">Kingdoms</a>.</p>`;
 }
 
+
+const SOURCE_NOTE_2026_12 = `<p class="rnote">Data: the kingdom pages of all 2,650 kingdoms on EagleEye (compiled ${REPORT_DATE_2026_12}). The underlying numbers are public in-game data EagleEye collected from MightPulse: total power and "the last 30 days" are as of Dec 1–2, 2026, and the top 5 alliances and top 10 players are as of the date shown next to each heading on the kingdom page. EagleEye is not an official Kingshot site. How the numbers are read is EagleEye's view and doesn't state game mechanics as fact.</p>`;
+const ageLabel2 = label => ({ "〜90日": "Up to 90 days", "91〜180日": "91–180 days", "181〜365日": "181–365 days", "366〜500日": "366–500 days", "501日〜": "501+ days" }[label] || label);
+
+function body5() {
+  const T = GROWTH_PARTS_TOTAL_2026_12;
+  const rows = GROWTH_PARTS_2026_12.map(b => `<tr><th>${esc(ageLabel2(b.label))}</th><td>${nf(b.n)}</td><td>${pct(b.soldier, b.n)}</td><td>${pct(b.research, b.n)}</td><td>${pct(b.pet, b.n)}</td><td>${pct(b.building, b.n)}</td><td>${pct(b.other, b.n)}</td></tr>`).join("");
+  const rows2 = GROWTH_PARTS_2026_12.map(b => `<tr><th>${esc(ageLabel2(b.label))}</th><td>+${b.powerMed.toFixed(1)}%</td><td>${nf(b.powerDown)} kingdoms (${pct(b.powerDown, b.n)})</td></tr>`).join("");
+  return `<p>The "last 30 days" section of each kingdom page shows which part of total power (troop, research, building, pet, hero, governor gear or governor gem power) <b>grew the most compared with 30 days earlier</b>. Counting this for every kingdom by age shows that what grows changes clearly with a kingdom's stage.</p>
+<h2>The part that grew the most, by kingdom age</h2>
+${GROWTH_PARTS_2026_12.map(b => bar(ageLabel2(b.label) + ": troops", b.soldier, b.n, pct(b.soldier, b.n)) + bar(ageLabel2(b.label) + ": research", b.research, b.n, pct(b.research, b.n))).join("")}
+<div class="rtable"><table><thead><tr><th>Kingdom age</th><th>Kingdoms</th><th>Troops</th><th>Research</th><th>Pets</th><th>Buildings</th><th>Other</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p>Each share is the share of kingdoms of that age whose fastest-growing part was that item. "Other" is hero, governor gear and governor gem power.</p>
+<h2>What we found</h2>
+<ul><li><b>Among kingdoms up to 180 days old, troop power grew the most in ${pct(T.youngSoldier, T.young)}</b> (${nf(T.youngSoldier)} of ${nf(T.young)}). Research power was never the fastest-growing part.</li>
+<li><b>After day 181, research power is the fastest-growing part in most kingdoms</b> (${nf(T.olderResearch)} of ${nf(T.older)}, ${pct(T.olderResearch, T.older)}), and ${pct(559, 794)} at 181–365 days.</li>
+<li>In kingdoms older than 500 days, building power grew the most in ${pct(95, 660)}, more than at other ages.</li>
+<li>Pet power accounts for a steady share (12–20%) up to day 500, but drops to ${pct(14, 660)} after day 501.</li></ul>
+<p>This is a guide to what kingdoms at each stage are putting effort into. It describes kingdom-wide totals, not a recommendation for individual players.</p>
+<h2>How much did total power grow in 30 days?</h2>
+<div class="rtable"><table><thead><tr><th>Kingdom age</th><th>30-day power growth (median)</th><th>Kingdoms whose power fell</th></tr></thead><tbody>${rows2}</tbody></table></div>
+<p>Overall, the median kingdom's total power grew +${T.powerMed}% in 30 days. On the other hand, <b>${nf(T.powerDown)} of ${nf(T.powerN)} kingdoms (${pct(T.powerDown, T.powerN)}) had less total power than 30 days earlier</b>. These were concentrated in kingdoms older than 180 days; none were 90 days old or younger. Total power falls when troops are lost, so this likely includes kingdoms that had big fights such as KvK (EagleEye hasn't checked the reasons).</p>
+<h2>Reading these numbers</h2>
+<ul><li>"Grew the most" is chosen by <b>growth rate (%)</b> versus 30 days earlier. A part that starts small can show a large rate from a small gain, so it isn't necessarily the part that gained the most (B).</li>
+<li>What grows depends on when new features unlock (<a href="/kingdom-timeline">kingdom timeline</a>). Ages are estimates and vary by kingdom.</li>
+<li>Total power and its parts measure size and aren't directly proportional to strength (<a href="/reports/power-vs-mystic-2026-11">total power vs Mystic Trial</a>).</li>
+<li>Kingdoms without 30 days of records (such as newly opened ones) aren't counted.</li></ul>
+<p class="rlinks">See your kingdom's last 30 days by choosing it from <a href="/kingdoms">Kingdoms</a>.</p>`;
+}
+
+function body6() {
+  const T = ALLIANCE_CONCENTRATION_TOTAL_2026_12;
+  const C = ALLIANCE_CONCENTRATION_2026_12;
+  const maxShare = Math.max(...C.map(b => b.shareMed));
+  const rows = C.map(b => `<tr><th>${esc(ageLabel2(b.label))}</th><td>${nf(b.n)}</td><td><b>${b.shareMed.toFixed(1)}%</b></td><td>${b.shareP90.toFixed(1)}%</td><td>${nf(b.half)} (${pct(b.half, b.n)})</td><td>${b.ratioMed.toFixed(2)}×</td><td>${pct(b.top10Six, b.n)}</td></tr>`).join("");
+  return `<p>Is a kingdom's strength gathered in one alliance, or spread across several? Using each kingdom's <b>top 5 alliances by alliance power</b> and <b>top 10 players by personal power</b>, we compared every kingdom.</p>
+<h2>The #1 alliance's share of the top 5</h2>
+<p>Taking the combined alliance power of the top 5 alliances as 100%, we compared the #1 alliance's share by kingdom age (median kingdom). If all five were the same size, it would be 20%.</p>
+${C.map(b => bar(ageLabel2(b.label), b.shareMed, maxShare, b.shareMed.toFixed(1) + "%")).join("")}
+<div class="rtable"><table><thead><tr><th>Kingdom age</th><th>Kingdoms</th><th>#1 share (median)</th><th>#1 share (top 10%)</th><th>#1 has half or more</th><th>#1 ÷ #2 (median)</th><th>6+ of top 10 in #1</th></tr></thead><tbody>${rows}</tbody></table></div>
+<h2>What we found</h2>
+<ul><li><b>The older the kingdom, the more power is gathered in its #1 alliance.</b> The median #1 share was ${C[0].shareMed}% for kingdoms up to 90 days old and ${C[4].shareMed}% after day 501.</li>
+<li><b>No kingdom up to 180 days old had a #1 alliance with half or more of the top 5</b>, but ${pct(112, 694)} did at 366–500 days and ${pct(152, 660)} after day 501. Overall it was ${nf(T.half)} of ${nf(T.n)} kingdoms.</li>
+<li>The gap between the #1 and #2 alliances also widens with age (from 1.13× to 1.32× in the median kingdom).</li>
+<li>Kingdoms where 6 or more of the top 10 players are in the #1 alliance: ${pct(40, 133)} up to 90 days old, ${pct(335, 660)} after day 501.</li></ul>
+<p>As kingdoms age, alliances seem to merge and strong players gather in one alliance (the data can't tell us why).</p>
+<h2>Reading these numbers</h2>
+<ul><li>The share is <b>within the top 5 alliances combined</b>, not a share of the kingdom's total power.</li>
+<li>Alliance power and personal power measure size and aren't directly proportional to strength. A large #1 share doesn't mean the kingdom is strong.</li>
+<li>Top 5 alliances and top 10 players are compared at the same point in time, as shown on the kingdom page (most kingdoms are refreshed monthly). Players without an alliance tag aren't counted toward the #1 alliance.</li>
+<li>Kingdoms with unknown age (such as newly opened ones) aren't included in the by-age table.</li></ul>
+<p class="rlinks">See each kingdom's top 5 alliances by choosing it from <a href="/kingdoms">Kingdoms</a>. To compare alliances in detail, use <a href="/alliance/compare">Alliance compare</a> (free sign-up).</p>`;
+}
+
 // 日本語版と同じ slug・同じ順番
 export const REPORTS_EN = Object.freeze({
   "mystic-trial-distribution-2026-11": { title: "Mystic Trial across all 2,621 kingdoms: how far have the best records got?", lead: "For each of the six trials, the distribution of each kingdom's best record and how it differs by kingdom age.", findings: ["The median kingdom's best record is 70-1 in Radiant Spire and 66-8 in Coliseum. Forest of Life (26-9) and Knowledge Nexus (29-2) progress more slowly.", "The average best Radiant Spire record is 34-8 for kingdoms up to 180 days old and 84-6 for kingdoms 366+ days old. Compare kingdoms of a similar age."], body: body1 },
   "power-vs-mystic-2026-11": { title: "Is total power proportional to Mystic Trial? A comparison of kingdoms of the same age", lead: "How a kingdom's total power relates to its best Mystic Trial record, across all kingdoms and among kingdoms of the same age.", findings: ["Rank correlation is 0.66–0.74 across all kingdoms, and 0.69 among kingdoms 500–600 days old. Related, but not proportional.", "Of the 52 kingdoms with a top-10% best Radiant Spire record, 7 are in the bottom half by power. Some rank in the 400s by power yet around #50 by record."], body: body2 },
   "kvk-s23-matchups": { title: "KvK Season 23 matchup analysis: is the kingdom with more power also ahead in Mystic Trial?", lead: "We compared the six Mystic Trials in all 1,219 matchups and counted how this relates to total power.", findings: ["The kingdom with more power was also ahead in Mystic Trial in 44.8% of matchups (481 of 1,073). Less than half.", "319 matchups (26.2%) had one side ahead in all six trials; 146 (12%) were even at 3-3."], body: body3 },
-  "young-kingdom-growth-2026-11": { title: "How fast do new kingdoms grow? Power growth by kingdom age", lead: "We split all 2,621 kingdoms by age and compared their 7-day power growth.", findings: ["Kingdoms up to 30 days old grow their power by 46% a week on average. It's 9% at 31–60 days and settles at around 5–6% from day 61.", "Older kingdoms gain larger amounts (about 5.0B on average at 366+ days)."], body: body4 }
+  "young-kingdom-growth-2026-11": { title: "How fast do new kingdoms grow? Power growth by kingdom age", lead: "We split all 2,621 kingdoms by age and compared their 7-day power growth.", findings: ["Kingdoms up to 30 days old grow their power by 46% a week on average. It's 9% at 31–60 days and settles at around 5–6% from day 61.", "Older kingdoms gain larger amounts (about 5.0B on average at 366+ days)."], body: body4 },
+  "power-growth-breakdown-2026-12": { date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12, title: "Which part of total power grew in the last 30 days? Differences by kingdom age", lead: "We counted each kingdom's fastest-growing part of total power over the last 30 days by kingdom age, to see how what grows changes with a kingdom's stage.", findings: ["Among kingdoms up to 180 days old, troop power grew the most in 81.3%. Research power was never the fastest-growing part.", "After day 181, research power is the fastest-growing part in most kingdoms (63.6%).", "12.3% of kingdoms had less total power than 30 days earlier, concentrated in kingdoms older than 180 days."], body: body5 },
+  "alliance-concentration-2026-12": { date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12, title: "Is a kingdom's power gathered in its #1 alliance? A look at the top 5 alliances and top 10 players", lead: "From each kingdom's top 5 alliances and its top 10 players' alliances, we compared how much power is gathered in the #1 alliance by kingdom age.", findings: ["The #1 alliance's share of the top 5 (median kingdom) is 25.4% up to 90 days and 39.3% after day 501. The older the kingdom, the more concentrated.", "A #1 alliance with half or more of the top 5: none up to 180 days old, 23.0% after day 501."], body: body6 }
 });
 
 export function renderReportsIndexEn({ origin = "" } = {}) {
@@ -109,10 +165,10 @@ export function renderReportEn(slug, { origin = "" } = {}) {
   if (!e) return null;
   const others = REPORTS.filter(x => x.slug !== slug).map(x => `<li><a href="/reports/${x.slug}">${esc(REPORTS_EN[x.slug].title)}</a></li>`).join("");
   const body = `${REPORTS_CSS}<nav class="crumbs"><a href="/">EagleEye</a> › <a href="/reports">Data reports</a></nav>
-<article><h1>${esc(e.title)}</h1><p class="rmeta">Published ${REPORT_DATE} · EagleEye</p><p class="lead">${esc(e.lead)}</p>
+<article><h1>${esc(e.title)}</h1><p class="rmeta">Published ${e.date || REPORT_DATE} · EagleEye</p><p class="lead">${esc(e.lead)}</p>
 ${e.body()}
-${SOURCE_NOTE}</article>
+${e.note || SOURCE_NOTE}</article>
 <h2>Other reports</h2><ul>${others}</ul>`;
-  const jsonLd = { "@context": "https://schema.org", "@type": "Article", headline: e.title, datePublished: REPORT_DATE, dateModified: REPORT_DATE, author: { "@type": "Organization", name: "EagleEye" }, publisher: { "@type": "Organization", name: "EagleEye" }, mainEntityOfPage: origin + "/en/reports/" + slug, inLanguage: "en" };
+  const jsonLd = { "@context": "https://schema.org", "@type": "Article", headline: e.title, datePublished: e.date || REPORT_DATE, dateModified: e.date || REPORT_DATE, author: { "@type": "Organization", name: "EagleEye" }, publisher: { "@type": "Organization", name: "EagleEye" }, mainEntityOfPage: origin + "/en/reports/" + slug, inLanguage: "en" };
   return shell({ title: `${e.title} | Kingshot data reports | EagleEye`, description: e.lead, canonical: origin + "/en/reports/" + slug, body, jsonLd, origin, lang: "en" });
 }
