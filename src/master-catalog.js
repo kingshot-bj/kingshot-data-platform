@@ -115,7 +115,7 @@ const MASTER_CSS = `.master-avatar-none{font-size:18px;opacity:.55}.mc-skill sum
 .master-list .hero-card-copy strong{word-break:keep-all}.master-list .skill-values small{white-space:nowrap}.master-list .skill-values span:last-child{flex:2.4}.master-list .skill-values b{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 .master-list .mc-skill details summary{display:block;min-height:0;padding:4px 0;margin-top:4px;list-style:none}.master-list .mc-skill details summary::-webkit-details-marker{display:none}.master-list .mc-skill details[open] summary{margin-bottom:2px}
 .guide{margin-top:22px;padding:18px 16px;border:1px solid var(--border);border-radius:18px;background:var(--panel)}.guide h2{font-size:16px;margin:18px 0 8px}.guide h2:first-child{margin-top:0}
-.guide p,.guide li{font-size:13.5px;line-height:1.85;color:#c3d2e2}.guide b{color:var(--text)}.guide ul{padding-left:20px;margin:6px 0}.guide table{width:100%;border-collapse:collapse;font-size:12.5px}.guide th,.guide td{padding:7px 6px;border-bottom:1px solid var(--border);text-align:left}.guide .mc-table{overflow-x:auto}
+.guide p,.guide li{font-size:13.5px;line-height:1.85;color:#c3d2e2}.guide b{color:var(--text)}.guide ul{padding-left:20px;margin:6px 0}.guide table{width:100%;border-collapse:collapse;font-size:12.5px}.guide th,.guide td{padding:7px 6px;border-bottom:1px solid var(--border);text-align:left}.guide .mc-table{overflow-x:auto}.guide .mc-table th{white-space:nowrap}
 @media(max-width:559px){.master-list{grid-template-columns:1fr}.master-list .skill-grid{grid-template-columns:1fr}}
 @media(min-width:560px) and (max-width:699px){.master-list .hero-open{font-size:0}.master-list .hero-open b{font-size:15px;margin:0}}`;
 

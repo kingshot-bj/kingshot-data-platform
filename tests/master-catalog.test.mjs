@@ -60,3 +60,8 @@ test("マスターカタログ：ゲーム内の名前・英雄カタログと�
   assert.match(html, /顔見知り2/);
   assert.match(html, /権利は Century Games に帰属/);
 });
+
+test("10人の一覧の表：名前は折り返さない（2026-12-02 実機で「ウィル／ソン」のように折り返していた）", () => {
+  const html = renderMasterCatalogPage({ origin: "" });
+  assert.match(html, /\.guide \.mc-table th\{white-space:nowrap\}/);
+});
