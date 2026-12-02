@@ -6,9 +6,10 @@
 //   - 役場18・開設55日、ライオンにヘラジカ Lv15、巨大蛮牛にジャイアントライノ Lv30：kingshotmastery.com・kingshot.net で一致
 // ・解放の日数は王国タイムライン（kingdom-timeline.js）の幅をそのまま使う（3サイトの幅に合わせてある）。
 // ・ペットの日本語名はゲーム内の表記（2026-12-02）。第1〜6世代は主人のゲーム画面と altema で一致。第7世代（巨大ウォーベアー）は
-//   主人のサーバーにまだ出ていないので altema の表記（jarvis-core#134）。ゲーム内のスキル名（日本語）はまだ出さない。
+//   主人のサーバーにまだ出ていないので altema の表記（jarvis-core#134）。ゲーム内のスキル名（日本語）は、主人のゲーム画面で見たものだけ出す（SKILL_NAMES）。
 // ・ペットの画像は、主人のゲーム画面のスクリーンショットから切り出したもの（public/assets/eagleeye/pets/）。無いペットは足跡の印を出す。
 import { CATALOG_CSS } from "./hero-catalog-page.js";
+import { PET_SKILL_LEVELS } from "./pet-skill-levels.js";
 import { KINGDOM_TIMELINE } from "./kingdom-timeline.js";
 import { GROWTH_PARTS_2026_12 } from "./reports.js";
 
@@ -45,6 +46,17 @@ const dayText = g => !g ? "" : g.from === g.to ? `${g.from}日` : `${g.from}〜$
 // ゲーム内で見えるレア度（主人のゲーム画面 2026-12-02。グレイウルフには印が無い。第7世代はまだ見ていないので出さない）
 // 一覧のカードに出す短い一言（長い説明は開いた詳細に出す。2026-12-02 実機で名前が細切れに折り返した）
 const SHORT = Object.freeze({ "Gray Wolf": "建設速度 +15%", "Lynx": "領主体力 +60", "Bison": "採集をすぐ完了", "Cheetah": "エサを500見つける", "Moose": "敵の HP −5%", "Lion": "アイテムを1つ見つける", "Grizzly Bear": "行軍速度 +30%", "Giant Rhino": "攻撃力 +10%", "Mighty Bison": "兵数の上限 +15,000", "Great Moose": "集結の兵数 +150,000", "Alpha Black Panther": "殺傷力 +10%", "Regal White Lion": "防御力 +10%", "Ironclad War Elephant": "HP +10%", "Ironclad War Bear": "敵の防御力 −10%" });
+// ゲーム内のスキル名（日本語）。主人のゲーム画面で見たものだけ（2026-12-02。altema はチーターを「心の癒し」と誤っていた）
+const SKILL_NAMES = Object.freeze({ "Lynx": "心の癒し", "Cheetah": "鋭い嗅覚", "Grizzly Bear": "恐怖の咆哮", "Great Moose": "ヘラジカアタック" });
+// スキルのレベル別の効果の書き方（v は PET_SKILL_LEVELS の効果の値）
+const n = x => Number(x).toLocaleString("en-US");
+const LEVEL_TEXT = Object.freeze({
+  "gray-wolf": v => `建設速度 +${v[0]}%（5分）`, "lynx": v => `領主体力 +${v[0]}`, "bison": () => "採集をすぐ完了",
+  "cheetah": v => `エサを${n(v[0])}見つける`, "moose": v => `敵の HP −${v[0]}%`, "lion": () => "アイテムを1つ見つける",
+  "grizzly-bear": v => `行軍速度 +${v[0]}%・敵の殺傷力 −${v[1]}%`, "giant-rhino": v => `攻撃力 +${v[0]}%`, "mighty-bison": v => `兵数の上限 +${n(v[0])}`,
+  "great-moose": v => `集結の兵数 +${n(v[0])}`, "alpha-black-panther": v => `殺傷力 +${v[0]}%`, "regal-white-lion": v => `防御力 +${v[0]}%`,
+  "ironclad-war-elephant": v => `HP +${v[0]}%`, "ironclad-war-bear": v => `敵の防御力 −${v[0]}%`
+});
 const RARITY = Object.freeze({ "Lynx": "N", "Bison": "N", "Cheetah": "R", "Moose": "R", "Lion": "SR", "Grizzly Bear": "SR", "Giant Rhino": "SSR", "Mighty Bison": "SSR", "Great Moose": "SSR", "Alpha Black Panther": "SSR", "Regal White Lion": "SSR", "Ironclad War Elephant": "SSR" });
 
 // 英雄カタログと同じ形（2026-12-02 主人「英雄カタログと形式を統一しようぜ」）：見出し・検索・世代ごとの区切り・開くと詳細が出るカード。
@@ -53,7 +65,12 @@ const PET_CSS = `.pet-rarity{display:inline-flex;align-items:center;padding:1px 
 .pet-avatar-none{font-size:20px;opacity:.55}.guide{margin-top:22px;padding:18px 16px;border:1px solid var(--border);border-radius:18px;background:var(--panel)}.guide h2{font-size:16px;margin:18px 0 8px}.guide h2:first-child{margin-top:0}
 .guide p,.guide li{font-size:13.5px;line-height:1.85;color:#c3d2e2}.guide b{color:var(--text)}.guide ul{padding-left:20px;margin:6px 0}.guide table{width:100%;border-collapse:collapse;font-size:12.5px}.guide th,.guide td{padding:7px 6px;border-bottom:1px solid var(--border);text-align:left}.guide th{white-space:nowrap}.guide .tbl{overflow-x:auto}
 .pet-list .hero-card-copy strong{word-break:keep-all;overflow-wrap:anywhere}
-@media(max-width:559px){.pet-list{grid-template-columns:1fr}.pet-list .hero-card summary{min-height:68px}}
+.pet-list .skill-values b,.pet-list .skill-values small{white-space:nowrap}
+.pet-levels{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:13px;background:var(--raised)}.pet-levels h4{margin:3px 0 8px;font-size:14px}
+.pet-levels table{width:100%;border-collapse:collapse;font-size:12.5px}.pet-levels th,.pet-levels td{padding:6px 4px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.pet-levels th{font-size:10px;color:var(--sub);font-weight:700;white-space:nowrap}.pet-levels td:first-child{white-space:nowrap;font-weight:800}.pet-levels td.req{white-space:nowrap;color:var(--sub);font-size:11px}.pet-levels tr:last-child td{border-bottom:0;color:var(--gold)}
+.pet-levels .note{margin:8px 0 0;font-size:11px;color:var(--sub)}
+@media(max-width:559px){.pet-list{grid-template-columns:1fr}.pet-list .hero-card summary{min-height:68px}.pet-list .skill-grid{grid-template-columns:1fr}}
 @media(min-width:560px) and (max-width:699px){.pet-list .hero-open{font-size:0}.pet-list .hero-open b{font-size:15px;margin:0}}`;
 
 function avatar(p, large = false) {
@@ -63,16 +80,30 @@ function avatar(p, large = false) {
     : `<span class="${cls} pet-avatar-none" aria-hidden="true">🐾</span>`;
 }
 
+// スキルのレベル別の表（効果・解放の条件。クールタイムがレベルで変わるペットだけ、その列も出す）
+export function levelTable(p) {
+  const slug = p.en.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const rows = PET_SKILL_LEVELS[slug];
+  const text = LEVEL_TEXT[slug];
+  if (!rows || !text) return "";
+  const cds = [...new Set(rows.map(r => r[1]))];
+  const varies = cds.length > 1;
+  const body = rows.map(([v, cd, req], i) => `<tr><td>Lv${i + 1}</td><td>${esc(text(v))}</td>${varies ? `<td>${cd}時間</td>` : ""}<td class="req">ペット Lv${req}</td></tr>`).join("");
+  return `<div class="pet-levels"><span class="skill-kind">LEVELS</span><h4>スキルのレベル別</h4><table><thead><tr><th>スキル</th><th>効果</th>${varies ? "<th>クールタイム</th>" : ""}<th>解放</th></tr></thead><tbody>${body}</tbody></table>`
+    + `<p class="note">「解放」は、そのスキルのレベルが使えるようになるペットのレベル（その段階の突破）です。${varies ? "スキルのレベルが上がるとクールタイムが短くなります。" : `クールタイムはどのレベルも${cds[0]}時間です。`}</p></div>`;
+}
+
 function petItem(p) {
   const rarity = RARITY[p.en] ? `<span class="pet-rarity r-${RARITY[p.en]}">${RARITY[p.en]}</span>` : "";
-  const skill = `<article class="skill-card"><div class="skill-card-top long"><div><span class="skill-kind">SKILL</span><h4>スキル（最大 Lv${p.maxSkill}）</h4></div>`
+  const skillName = SKILL_NAMES[p.en] ? `${SKILL_NAMES[p.en]}（最大 Lv${p.maxSkill}）` : `スキル（最大 Lv${p.maxSkill}）`;
+  const skill = `<article class="skill-card"><div class="skill-card-top long"><div><span class="skill-kind">SKILL</span><h4>${esc(skillName)}</h4></div>`
     + `<div class="skill-values"><span><small>持続</small><b>${esc(p.duration || "すぐ")}</b></span><i>·</i><span><small>クールタイム</small><b>${p.cooldown}時間</b></span></div></div>`
     + `<p>${esc(p.effect)}</p></article>`;
   const stats = `<article class="skill-card"><div class="skill-card-top long"><div><span class="skill-kind">GROWTH</span><h4>育成</h4></div>`
     + `<div class="skill-values"><span><small>最大レベル</small><b>Lv${p.maxLevel}</b></span><i>·</i><span><small>世代</small><b>第${p.gen}世代</b></span></div></div>`
     + `<p>レベルを上げると部隊の攻撃力・防御力が上がります。10レベルごとの段階でスキルのレベルが1上がります。</p></article>`;
   const detail = `<div class="hero-detail-head">${avatar(p, true)}<div><p class="eyebrow">ペット</p><h2>${esc(p.name)}</h2><p class="hero-source">${esc(p.en)}</p></div></div>`
-    + `<section class="skill-group"><div class="group-heading"><h3>スキルと育成</h3><span>PET</span></div><div class="skill-grid">${skill}${stats}</div></section>`;
+    + `<section class="skill-group"><div class="group-heading"><h3>スキルと育成</h3><span>PET</span></div><div class="skill-grid">${skill}${stats}</div>${levelTable(p)}</section>`;
   return `<div class="hero-item" data-gen="g${p.gen}" data-hero="${esc((p.name + " " + p.en).toLowerCase())}"><details class="hero-card"><summary>${avatar(p)}<span class="hero-card-copy"><span class="hero-card-title"><strong>${esc(p.name)}</strong>${rarity}</span><small>${esc(SHORT[p.en] || p.effect)}</small></span><span class="hero-open">詳細 <b>＋</b></span></summary><div class="hero-detail">${detail}</div></details></div>`;
 }
 
