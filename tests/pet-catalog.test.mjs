@@ -59,3 +59,10 @@ test("ペットカタログは英雄カタログと同じ形（共通の見た�
   assert.equal((html.match(/class="hero-item"/g) || []).length, 14);
   assert.match(html, /pet-rarity r-SSR">SSR</);
 });
+
+test("ペットの一覧：スマホでは 1 列・カードは短い一言（名前が細切れに折り返さない）", () => {
+  const html = renderPetCatalogPage({ origin: "" });
+  assert.match(html, /@media\(max-width:559px\)\{\.pet-list\{grid-template-columns:1fr\}/);
+  assert.match(html, /<strong>ジャイアントライノ<\/strong><span class="pet-rarity r-SSR">SSR<\/span><\/span><small>攻撃力 \+10%<\/small>/);
+  for (const p of PETS) assert.ok(html.includes(`<strong>${p.name}</strong>`), p.name);
+});
