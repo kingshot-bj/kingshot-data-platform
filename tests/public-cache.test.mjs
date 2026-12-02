@@ -29,8 +29,10 @@ test("英雄カタログ：2回目はキャッシュから返し D1 を読まな
     const env = { DB: countingDb() };
     const first = await worker.fetch(new Request("https://eagleeye-ks.com/hero-catalog"), env, ctx);
     assert.equal(first.status, 200);
-    assert.equal(first.headers.get("cache-control"), "public, max-age=21600");
+    // 端末には 5 分、サーバー側（Cloudflare）には 6 時間（2026-12-02 から。デプロイ後に古いページが残らないように）
+    assert.equal(first.headers.get("cache-control"), "public, max-age=300");
     assert.ok(caches.store.has("https://eagleeye-ks.com/hero-catalog"));
+    assert.equal(caches.store.get("https://eagleeye-ks.com/hero-catalog").headers.get("cache-control"), "public, max-age=21600");
     const before = env.DB.calls;
     const second = await worker.fetch(new Request("https://eagleeye-ks.com/hero-catalog"), env, ctx);
     assert.equal(second.status, 200);
