@@ -6,8 +6,8 @@ import { renderSitemapXml, renderRobotsTxt } from "../src/public-pages.js";
 
 const origin = "https://eagleeye-ks.com";
 
-test("一覧と3本の記事が出る（canonical・パンくず・記事の構造化データ・出典の注記）", () => {
-  assert.equal(GUIDE_LIST.length, 3);
+test("一覧と6本の記事が出る（canonical・パンくず・記事の構造化データ・出典の注記）", () => {
+  assert.equal(GUIDE_LIST.length, 6);
   const index = renderGuidesIndex({ origin });
   for (const g of GUIDE_LIST) assert.match(index, new RegExp(`href="/guides/${g.slug}"`));
   for (const g of GUIDE_LIST) {
@@ -37,4 +37,24 @@ test("トップページ（ログインなし）とすべてのページの下�
   const html = await res.text();
   for (const g of GUIDE_LIST) assert.ok(html.includes(`href="/guides/${g.slug}"`), g.slug);
   assert.match(html, /<a href="\/guides">イベントの基本<\/a><a href="\/reports">データレポート<\/a>/, "共通のフッター");
+});
+
+test("2026-12-02 に足した3本：日本語版だけ（英語版・hreflang なし）、公開日は記事ごと、今のシーズンへのリンク", async () => {
+  const { renderGuide, renderGuidesIndex } = await import("../src/guides.js");
+  const { GUIDE_SLUGS_EN, GUIDE_PATHS } = await import("../src/guides-paths.js");
+  const { hasEnglish } = await import("../src/i18n.js");
+  for (const slug of ["mystic-trial", "bear-hunt", "rally-garrison"]) {
+    assert.ok(GUIDE_PATHS.includes("/guides/" + slug));
+    assert.ok(!GUIDE_SLUGS_EN.includes(slug));
+    assert.equal(hasEnglish("/guides/" + slug), false);
+    assert.equal(renderGuide(slug, { lang: "en" }), null);
+    const html = renderGuide(slug, { origin: "https://eagleeye-ks.com" });
+    assert.match(html, /2026-12-02 公開・EagleEye/);
+    assert.match(html, /"datePublished":"2026-12-02"/);
+    assert.doesNotMatch(html, /hreflang/);
+    assert.doesNotMatch(html, /\/kvk\/s\d+"/, "シーズン番号を決め打ちしない");
+  }
+  assert.ok(hasEnglish("/guides/kvk"));
+  assert.match(renderGuide("kvk", { origin: "https://x" }), /2026-11-19 公開/);
+  assert.match(renderGuidesIndex({ origin: "https://x" }), /href="\/guides\/bear-hunt"/);
 });
