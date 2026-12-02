@@ -6,8 +6,8 @@ import { renderSitemapXml, renderRobotsTxt } from "../src/public-pages.js";
 
 const origin = "https://eagleeye-ks.com";
 
-test("一覧と6本の記事が出る（canonical・パンくず・記事の構造化データ・出典の注記）", () => {
-  assert.equal(GUIDE_LIST.length, 6);
+test("一覧と7本の記事が出る（canonical・パンくず・記事の構造化データ・出典の注記）", () => {
+  assert.equal(GUIDE_LIST.length, 7);
   const index = renderGuidesIndex({ origin });
   for (const g of GUIDE_LIST) assert.match(index, new RegExp(`href="/guides/${g.slug}"`));
   for (const g of GUIDE_LIST) {
@@ -57,4 +57,13 @@ test("2026-12-02 に足した3本：日本語版だけ（英語版・hreflang �
   assert.ok(hasEnglish("/guides/kvk"));
   assert.match(renderGuide("kvk", { origin: "https://x" }), /2026-11-19 公開/);
   assert.match(renderGuidesIndex({ origin: "https://x" }), /href="\/guides\/bear-hunt"/);
+});
+
+test("王国ページの見方（王国1524の例）：日本語版だけ・関係ページへのリンク・言い切り", async () => {
+  const { renderGuide } = await import("../src/guides.js");
+  const html = renderGuide("read-your-kingdom", { origin: "https://eagleeye-ks.com" });
+  for (const href of ["/k/1524", "/kingdoms", "/guides/mystic-trial", "/reports/mystic-top-vs-top10-2026-12", "/reports/power-growth-breakdown-2026-12", "/pet-catalog", "/master-catalog", "/kvk/matchups"]) assert.ok(html.includes(`href="${href}"`), href);
+  assert.match(html, /開設295〜355日の272王国/);
+  assert.doesNotMatch(html, /とする解説|意見が分かれ|と考えられます|確かめてください/);
+  assert.equal(renderGuide("read-your-kingdom", { lang: "en" }), null);
 });

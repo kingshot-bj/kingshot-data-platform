@@ -67,6 +67,29 @@ export const ALLIANCE_CONCENTRATION_2026_12 = Object.freeze([
 ]);
 export const ALLIANCE_CONCENTRATION_TOTAL_2026_12 = Object.freeze({ n: 2599, shareMed: 31.5, shareP90: 50.8, half: 275, ratioMed: 1.2, top10Six: 1157 });
 
+
+// ---- 2026-12-02 集計（2）：KvK シーズン24（/kvk/s24 の全組み合わせ）と、全王国ページの秘境の試練の表（2026-11-29 ごろ取得の記録）----
+export const KVK_S24 = Object.freeze({ season: 24, pairs: 1250, solo: 8, compared: 897, noData: 353, sweep: 242, even: 104, decided: 793, powerTie: 9, powerLeaderAlsoMystic: 342, powerLeaderBehind: 442, powerLeaderBehind20: 214, avgPowerRatio: 1.22, ageGapMed: 11, repeat: 0, sameSideBoth: 1407, sameSide: 829 });
+// 1位の記録と上位10人の平均（種類ごと・真ん中の王国）。lone＝1位が全王国の上位10%なのに、上位10人の平均は真ん中より下の王国。
+export const MYSTIC_TOP_GAP = Object.freeze([
+  { label: "闘技場", n: 1852, medBest: "74-3", medAvg: "62-6", gapMed: 96, gapP90: 172, ratio: 85.9, top10: 186, lone: 3, rho: 0.935 },
+  { label: "生命の森", n: 1776, medBest: "32-8", medAvg: "27-4", gapMed: 48, gapP90: 93, ratio: 84.5, top10: 178, lone: 1, rho: 0.940 },
+  { label: "水晶鉱山", n: 1852, medBest: "38-2", medAvg: "31-1", gapMed: 60, gapP90: 104, ratio: 83.0, top10: 186, lone: 1, rho: 0.902 },
+  { label: "知識の枢軸", n: 1852, medBest: "32-1", medAvg: "27-4", gapMed: 43, gapP90: 81, ratio: 85.8, top10: 186, lone: 1, rho: 0.919 },
+  { label: "溶岩要塞", n: 1852, medBest: "43-7", medAvg: "38-9", gapMed: 51, gapP90: 88, ratio: 88.0, top10: 186, lone: 2, rho: 0.891 },
+  { label: "輝光の塔", n: 1852, medBest: "80-3", medAvg: "68-2", gapMed: 108, gapP90: 190, ratio: 85.7, top10: 186, lone: 3, rho: 0.944 }
+]);
+// 6種類すべての記録がある1,776王国で、種類どうしの順位の相関（1位の記録）と、王国ごとの得意・不得意。
+export const MYSTIC_PAIRS = Object.freeze([
+  ["闘技場", "輝光の塔", 0.977], ["生命の森", "輝光の塔", 0.962], ["水晶鉱山", "溶岩要塞", 0.961], ["闘技場", "生命の森", 0.925], ["闘技場", "知識の枢軸", 0.893],
+  ["知識の枢軸", "輝光の塔", 0.886], ["水晶鉱山", "輝光の塔", 0.85], ["溶岩要塞", "輝光の塔", 0.833], ["生命の森", "知識の枢軸", 0.823], ["闘技場", "水晶鉱山", 0.822],
+  ["生命の森", "水晶鉱山", 0.82], ["生命の森", "溶岩要塞", 0.806], ["闘技場", "溶岩要塞", 0.805], ["水晶鉱山", "知識の枢軸", 0.728], ["知識の枢軸", "溶岩要塞", 0.706]
+]);
+export const MYSTIC_SPREAD = Object.freeze({ n: 1776, spreadMed: 23.1, wide: 107, best: { "知識の枢軸": 405, "溶岩要塞": 399, "生命の森": 383, "水晶鉱山": 300, "闘技場": 227, "輝光の塔": 62 } });
+const SOURCE_NOTE_2026_12B = `<p class="rnote">データ：EagleEye の KvK シーズン24の組み合わせと全王国の集計（${REPORT_DATE_2026_12} 時点・秘境の試練は 2026-11-29 ごろの記録）。EagleEye はキングショットの非公式サービスです。</p>`;
+// 秘境の試練の種類ごとに効く育成（/guides/mystic-trial と同じ）
+const MYSTIC_GROWTH = { "闘技場": "英雄・英雄装備", "生命の森": "ペット", "水晶鉱山": "領主宝石", "知識の枢軸": "研究", "溶岩要塞": "領主装備", "輝光の塔": "すべて（総合）" };
+
 const bar = (label, value, max, text) => `<div class="rbar"><span>${esc(label)}</span><i style="width:${Math.max(2, Math.round(value / max * 100))}%"></i><b>${esc(text)}</b></div>`;
 const kLink = kid => `<a href="/k/${kid}">王国${kid}</a>`;
 
@@ -187,13 +210,90 @@ ${ALLIANCE_CONCENTRATION_2026_12.map(b => bar(b.label, b.shareMed, maxShare, b.s
 <p class="rlinks">各王国の上位5同盟は <a href="/kingdoms">王国一覧</a> から王国を選ぶと見られます。同盟どうしをくわしく比べるには <a href="/alliance/compare">同盟比較</a>（無料登録）を使えます。</p>`;
 }
 
+
+function body7() {
+  const k = KVK_S24, o = KVK_S23;
+  const dec24 = k.powerLeaderAlsoMystic + k.powerLeaderBehind;
+  const rows = [
+    ["6種類すべてで片方が上（6-0）", pct(o.sweep, o.pairs), pct(k.sweep, k.compared)],
+    ["3-3 の互角", pct(o.even, o.pairs), pct(k.even, k.compared)],
+    ["総力が大きい方が、秘境の試練でも上", pct(o.powerLeaderAlsoMystic, o.decided), pct(k.powerLeaderAlsoMystic, dec24)],
+    ["総力に2割以上の差があるのに、小さい方が上", pct(o.powerLeaderBehind20, o.decided), pct(k.powerLeaderBehind20, dec24)],
+    ["2王国の総力の差（平均）", o.avgPowerRatio + "倍", k.avgPowerRatio + "倍"]
+  ].map(([a, b, c]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td><td><b>${esc(c)}</b></td></tr>`).join("");
+  return `<p>KvK シーズン${k.season}の全${nf(k.pairs)}組を、秘境の試練の6種類の1位の記録で比べました（EagleEye の <a href="/kvk/s${k.season}">KvK 組み合わせ</a>と同じ比べ方です）。前のシーズン（<a href="/reports/kvk-s23-matchups">シーズン23の分析</a>）と並べています。</p>
+<p>両方の王国に記録がそろっている<b>${nf(k.compared)}組</b>を比べました。記録がないのは、開設280日未満の王国どうしの${nf(k.noData)}組です。</p>
+<h2>組み合わせの内訳</h2>
+${bar("6種類すべてで片方が上（6-0）", k.sweep, k.compared, `${nf(k.sweep)}組（${pct(k.sweep, k.compared)}）`)}${bar("3-3 の互角", k.even, k.compared, `${nf(k.even)}組（${pct(k.even, k.compared)}）`)}
+<p>6種類すべてで片方が上回る組が<b>4組に1組</b>あり、互角（3-3）は1割ほどでした。シーズン23とほぼ同じ割合です。</p>
+<h2>総力が大きい王国は、秘境の試練でも上か</h2>
+${bar("総力が大きい方が、秘境の試練でも上", k.powerLeaderAlsoMystic, dec24, `${nf(k.powerLeaderAlsoMystic)}組（${pct(k.powerLeaderAlsoMystic, dec24)}）`)}${bar("総力が小さい方が、秘境の試練で上", k.powerLeaderBehind, dec24, `${nf(k.powerLeaderBehind)}組（${pct(k.powerLeaderBehind, dec24)}）`)}
+<p>互角と総力が同じ組を除いた${nf(dec24)}組で、<b>総力が大きい方が秘境の試練でも上だったのは${pct(k.powerLeaderAlsoMystic, dec24)}</b>。シーズン23（${pct(o.powerLeaderAlsoMystic, o.decided)}）に続いて、半分に届きませんでした。総力が近い王国どうしの組み合わせでは、総力の大小からトップ層の記録の差は分かりません。</p>
+<h2>シーズン23との比較</h2>
+<div class="rtable"><table><thead><tr><th></th><th>シーズン23</th><th>シーズン24</th></tr></thead><tbody>${rows}</tbody></table></div>
+<ul><li><b>2王国の総力の差は、シーズン23の平均${o.avgPowerRatio}倍から${k.avgPowerRatio}倍に縮まりました</b>。総力がより近い王国どうしが組まれています。開設日数の差も、真ん中の組で${k.ageGapMed}日です。</li>
+<li>シーズン23と同じ相手と組まれた王国は<b>${k.repeat}組</b>でした。</li>
+<li>両シーズンで比べられた王国のうち、2シーズン続けて相手より上（または続けて下）だった王国は${pct(k.sameSide, k.sameSideBoth)}でした。相手が変わると、上か下かも入れ替わる王国が4割あります。</li></ul>
+<h2>読み方の注意</h2>
+<ul><li>秘境の試練は 2026-11-29 ごろの記録、総力は ${REPORT_DATE_2026_12} 時点の数字です。KvK の最中の数字ではありません。</li>
+<li>KvK の勝敗は、準備フェーズのポイントと戦闘フェーズの王城の取り合いで決まります。この記事は勝敗を予想するものではありません。</li></ul>
+<p class="rlinks"><a href="/kvk/s${k.season}">KvK シーズン${k.season}の全組み合わせを見る</a></p>`;
+}
+
+function body8() {
+  const rows = MYSTIC_TOP_GAP.map(m => `<tr><th>${esc(m.label)}</th><td>${esc(m.medBest)}</td><td>${esc(m.medAvg)}</td><td>${(m.gapMed / 10).toFixed(1)}章</td><td>${m.ratio.toFixed(1)}%</td><td>${m.lone}／${m.top10}</td></tr>`).join("");
+  const maxGap = Math.max(...MYSTIC_TOP_GAP.map(m => m.gapMed));
+  const rho = MYSTIC_TOP_GAP.map(m => m.rho);
+  return `<p>王国ページの秘境の試練の表には、種類ごとに<b>1位の記録</b>と<b>上位10人の平均</b>を出しています。1位の記録だけが飛び抜けている王国はどれくらいあるのでしょうか。記録がある全${nf(MYSTIC_TOP_GAP[0].n)}王国で比べました。</p>
+<h2>1位と上位10人の平均の差（真ん中の王国）</h2>
+${MYSTIC_TOP_GAP.map(m => bar(m.label, m.gapMed, maxGap, (m.gapMed / 10).toFixed(1) + "章")).join("")}
+<div class="rtable"><table><thead><tr><th>種類</th><th>1位の記録</th><th>上位10人の平均</th><th>差</th><th>平均÷1位</th><th>1位だけ強い王国</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p>「1位だけ強い王国」は、1位の記録が全王国の上位10%に入っているのに、上位10人の平均は真ん中より下の王国の数です（右は、1位が上位10%に入っている王国の数）。</p>
+<h2>分かったこと</h2>
+<ul><li><b>上位10人の平均は、1位の記録の83〜88%</b>でした。差は、闘技場と輝光の塔で約10章、ほかの4種類で4〜6章です。</li>
+<li><b>1位だけが強い王国は、ほとんどありません</b>。1位が全王国の上位10%に入っている王国（種類ごとに約180王国）のうち、上位10人の平均が真ん中より下だったのは、どの種類でも1〜3王国でした。</li>
+<li>1位の記録の順位と上位10人の平均の順位の相関は、${Math.min(...rho).toFixed(2)}〜${Math.max(...rho).toFixed(2)}と非常に強い関係でした。<b>1位の記録が高い王国は、上位10人全体も高い</b>と言えます。</li></ul>
+<p>EagleEye の KvK の組み合わせ比較は、1位の記録で王国どうしを比べています。この結果から、1位の記録は「1人だけの数字」ではなく、王国のトップ層全体の目安として使えます。</p>
+<h2>読み方の注意</h2>
+<ul><li>記録は「章-ステージ」（1章は10ステージ）。種類によって進み方が違うので、種類をまたいで比べることはできません。</li>
+<li>秘境の試練の記録は育成の目安で、王国全体の強さを表すものではありません。</li></ul>
+<p class="rlinks">自分の王国の1位と上位10人の平均は <a href="/kingdoms">王国一覧</a> から王国を選ぶと見られます。</p>`;
+}
+
+function body9() {
+  const sp = MYSTIC_SPREAD;
+  const rows = MYSTIC_PAIRS.map(([a, b, r]) => `<tr><th>${esc(a)} × ${esc(b)}</th><td><b>${r.toFixed(2)}</b></td><td>${esc(MYSTIC_GROWTH[a])} ／ ${esc(MYSTIC_GROWTH[b])}</td></tr>`).join("");
+  const bestRows = Object.entries(sp.best).map(([k, v]) => bar(k, v, sp.n, `${nf(v)}王国（${pct(v, sp.n)}）`)).join("");
+  return `<p>秘境の試練の6種類は、それぞれ効く育成が違います（<a href="/guides/mystic-trial">秘境の試練とは？</a>）。闘技場は英雄、生命の森はペット、水晶鉱山は領主宝石、知識の枢軸は研究、溶岩要塞は領主装備、輝光の塔はすべてです。王国の1位の記録は、種類どうしでどれくらいそろっているのでしょうか。6種類すべての記録がある${nf(sp.n)}王国で調べました。</p>
+<h2>種類どうしの順位の相関（1位の記録）</h2>
+<div class="rtable"><table><thead><tr><th>組み合わせ</th><th>相関</th><th>効く育成</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p>相関は1に近いほど、片方が上位の王国はもう片方も上位、という関係が強いことを表します。</p>
+<h2>分かったこと</h2>
+<ul><li><b>闘技場と輝光の塔の相関は0.98</b>で、6種類の中でいちばん強い関係でした。どちらも英雄が効く種類です。</li>
+<li><b>水晶鉱山（領主宝石）と溶岩要塞（領主装備）は0.96</b>。領主の宝石と装備は、そろって育っています。</li>
+<li><b>知識の枢軸（研究）は、ほかの種類との関係がいちばん弱い</b>種類でした（溶岩要塞と0.71、水晶鉱山と0.73）。研究の進み方は、装備や宝石とは別に王国ごとの差が出ます。</li>
+<li>どの組み合わせも0.7以上で、ある種類が強い王国は、ほかの種類もおおむね強い関係です。</li></ul>
+<h2>王国ごとの得意・不得意</h2>
+<p>王国ごとに、6種類の中で全王国の中の順位がいちばん良い種類（得意な種類）を数えました。</p>
+${bestRows}
+<p>得意な種類は知識の枢軸・溶岩要塞・生命の森がそれぞれ2割強で、輝光の塔が得意な種類になる王国は${pct(sp.best["輝光の塔"], sp.n)}だけでした。輝光の塔はすべての育成が効くので、ほかの種類の平均に近い順位になります。</p>
+<p>得意な種類と苦手な種類の順位の差は、真ん中の王国で全王国の${sp.spreadMed}%ぶんでした。差が50%ぶん以上ある「得意・不得意がはっきりした王国」は${nf(sp.wide)}王国（${pct(sp.wide, sp.n)}）です。</p>
+<h2>読み方の注意</h2>
+<ul><li>王国ごとの1位の記録どうしの比較で、1位の人が種類ごとに違うこともあります。</li>
+<li>相関は順位どうしの相関（スピアマンの順位相関）です。</li></ul>
+<p class="rlinks">自分の王国の6種類の順位は <a href="/kingdoms">王国一覧</a> から王国を選ぶと見られます。</p>`;
+}
+
 export const REPORTS = Object.freeze([
   { slug: "mystic-trial-distribution-2026-11", title: "集計時点の2,621王国の秘境の試練：1位の記録はどこまで進んでいる？", lead: "6種類ごとに、各王国の1位の記録の分布と、開設日数による違いをまとめました。", findings: ["真ん中の王国の1位の記録は、輝光の塔で70-1、闘技場で66-8。生命の森（26-9）・知識の枢軸（29-2）は進みが遅い。", "開設180日以内と366日以上の王国では、輝光の塔の1位の平均が34-8と84-6で大きく違う。比べるなら開設日数が近い王国どうしで。"], body: body1 },
   { slug: "power-vs-mystic-2026-11", title: "総力と秘境の試練は比例する？ 同じ時期の王国で比べてみた", lead: "王国の総力と、秘境の試練の1位の記録の関係を、全王国と開設時期をそろえた王国で確かめました。", findings: ["順位の相関は全王国で0.66〜0.74、開設500〜600日の王国だけでも0.69。関係はあるが比例ではない。", "輝光の塔の1位の記録が上位10%の52王国のうち、7王国は総力が下半分。総力400位台で記録は50位前後の王国もある。"], body: body2 },
   { slug: "kvk-s23-matchups", title: "KvK シーズン23の組み合わせ分析：総力が大きい王国は秘境の試練でも上か", lead: "全1,219組で秘境の試練の6種類を比べ、総力の大小との関係を数えました。", findings: ["総力が大きい方が秘境の試練でも上だった組は44.8%（1,073組中481組）。半分に届かない。", "6種類すべてで片方が上の組が319組（26.2%）、3-3の互角は146組（12%）。"], body: body3 },
   { slug: "young-kingdom-growth-2026-11", title: "新しい王国はどれくらい伸びる？ 開設日数ごとの総力の増え方", lead: "集計時点の2,621王国を開設日数で分けて、7日間の総力の増え方を比べました。", findings: ["開設30日以内の王国は、1週間で総力が平均46%増える。31〜60日で9%、61日以降は5〜6%前後で落ち着く。", "増える量は古い王国ほど大きい（366日以上で平均約5.0B）。"], body: body4 },
   { slug: "power-growth-breakdown-2026-12", date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12, title: "この30日で総力のどこが伸びた？ 開設日数ごとの違い", lead: "全王国の「この30日でいちばん伸びた項目」を開設日数ごとに数え、成長の段階で伸びる中身がどう変わるかをまとめました。", findings: ["開設180日以内の王国では、兵士戦力がいちばん伸びた王国が81.3%。研究戦力がいちばん伸びた王国は0。", "開設181日を過ぎると研究戦力がいちばん伸びた王国が63.6%と多数になる。", "30日で総力が減った王国は12.3%。開設181日以降に集中していた。"], body: body5 },
-  { slug: "alliance-concentration-2026-12", date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12, title: "王国の力は1位の同盟に集まっている？ 上位5同盟と上位10人で比べた", lead: "各王国の上位5同盟の同盟総力と上位10人の所属から、1位の同盟にどれだけ力が集まっているかを開設日数ごとに比べました。", findings: ["上位5同盟のうち1位の同盟の割合（真ん中の王国）は、開設90日以内で25.4%、501日以降で39.3%。古い王国ほど集まっている。", "1位の同盟が上位5同盟の半分以上を占める王国は、開設180日以内では0、501日以降では23.0%。"], body: body6 }
+  { slug: "alliance-concentration-2026-12", date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12, title: "王国の力は1位の同盟に集まっている？ 上位5同盟と上位10人で比べた", lead: "各王国の上位5同盟の同盟総力と上位10人の所属から、1位の同盟にどれだけ力が集まっているかを開設日数ごとに比べました。", findings: ["上位5同盟のうち1位の同盟の割合（真ん中の王国）は、開設90日以内で25.4%、501日以降で39.3%。古い王国ほど集まっている。", "1位の同盟が上位5同盟の半分以上を占める王国は、開設180日以内では0、501日以降では23.0%。"], body: body6 },
+  { slug: "kvk-s24-matchups", date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12B, title: "KvK シーズン24の組み合わせ分析：シーズン23と比べて何が変わった？", lead: "全1,250組を秘境の試練の6種類で比べ、総力との関係と、前のシーズンからの変化をまとめました。", findings: ["総力が大きい方が秘境の試練でも上だった組は43.6%。シーズン23（44.8%）に続いて半分に届かない。", "2王国の総力の差は平均1.38倍から1.22倍に縮まった。同じ相手と組まれた王国は0組。"], body: body7 },
+  { slug: "mystic-top-vs-top10-2026-12", date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12B, title: "王国の1位だけが強い？ 秘境の試練の1位と上位10人の平均を比べた", lead: "全1,852王国で、種類ごとに1位の記録と上位10人の平均の差を調べました。", findings: ["上位10人の平均は1位の記録の83〜88%。差は闘技場・輝光の塔で約10章、ほかで4〜6章。", "1位だけが強い王国はほとんどない（1位が上位10%の約180王国のうち、上位10人の平均が真ん中より下は1〜3王国）。"], body: body8 },
+  { slug: "mystic-stage-correlation-2026-12", date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12B, title: "秘境の試練の6種類はそろって伸びる？ 種類どうしの関係と王国の得意・不得意", lead: "6種類すべての記録がある1,776王国で、種類どうしの順位の関係と、王国ごとの得意な種類を調べました。", findings: ["闘技場と輝光の塔（どちらも英雄が効く）の相関は0.98、水晶鉱山と溶岩要塞（宝石と装備）は0.96。", "知識の枢軸（研究）はほかの種類との関係がいちばん弱い。得意・不得意がはっきりした王国は6%。"], body: body9 }
 ]);
 
 export const REPORTS_CSS = `<style>.rmeta{font-size:12px;color:var(--ee-subtext)}.rbar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12px;margin:5px 0}.rbar span{color:var(--ee-subtext);overflow-wrap:anywhere}.rbar i{display:block;height:10px;border-radius:5px;background:var(--ee-cyan)}.rbar b{font-size:12px;white-space:nowrap}
@@ -212,7 +312,7 @@ export function renderReportsIndex({ origin = "" } = {}) {
       mainEntity: { "@type": "ItemList", itemListElement: REPORTS.map((x, i) => ({ "@type": "ListItem", position: i + 1, url: origin + "/reports/" + x.slug, name: x.title })) } },
     { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "EagleEye", item: origin + "/" }, { "@type": "ListItem", position: 2, name: "データレポート", item: origin + "/reports" }] }
   ] } : null;
-  return shell({ title: "キングショット データレポート | EagleEye", description: "キングショット（KingShot）の全王国のデータから分かったこと。秘境の試練の記録の分布、総力との関係、KvKの組み合わせ分析、新しい王国の伸び方、30日で伸びた総力の内訳、1位の同盟への集まり方。", canonical: origin + "/reports", body, jsonLd, origin });
+  return shell({ title: "キングショット データレポート | EagleEye", description: "キングショット（KingShot）の全王国のデータから分かったこと。秘境の試練の記録の分布、総力との関係、KvKの組み合わせ分析、新しい王国の伸び方、30日で伸びた総力の内訳、1位の同盟への集まり方、KvKシーズン24の組み合わせ、秘境の試練の1位と上位10人、6種類の関係。", canonical: origin + "/reports", body, jsonLd, origin });
 }
 
 export function renderReport(slug, { origin = "" } = {}) {
