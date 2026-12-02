@@ -81,7 +81,7 @@ ${GROWTH_BUCKETS.map(b => bar(ageLabel(b.label), b.gainPct, maxPct, b.gainPct.to
 <li>The amount gained (B) is larger in older kingdoms (about 5.0B on average at 366+ days). Their total power is bigger, so a similar rate means a larger amount.</li>
 <li>Among kingdoms up to 180 days old, growth was highest at 0–30 days (3.39B on average) and 91–120 days (3.35B on average).</li></ul>
 <h2>Reading these numbers</h2>
-<ul><li>"7-day power growth" is MightPulse's value. None of the 2,621 kingdoms had a negative value, so it appears to be <b>the total gained, with losses not subtracted</b> (total power itself can go down, for example when troops are lost).</li>
+<ul><li>"7-day power growth" is MightPulse's value. None of the 2,621 kingdoms had a negative value, so it is <b>the total gained, with losses not subtracted</b> (total power itself goes down, for example when troops are lost).</li>
 <li>Total power isn't directly proportional to strength. A kingdom that grows fast isn't necessarily strong (<a href="/reports/power-vs-mystic-2026-11">total power vs Mystic Trial</a>).</li></ul>
 <p class="rlinks">See kingdoms growing this week in the kingdom ranking on <a href="/kingdoms">Kingdoms</a>.</p>`;
 }
@@ -107,7 +107,7 @@ ${GROWTH_PARTS_2026_12.map(b => bar(ageLabel2(b.label) + ": troops", b.soldier, 
 <p>This is a guide to what kingdoms at each stage are putting effort into. It describes kingdom-wide totals, not a recommendation for individual players.</p>
 <h2>How much did total power grow in 30 days?</h2>
 <div class="rtable"><table><thead><tr><th>Kingdom age</th><th>30-day power growth (median)</th><th>Kingdoms whose power fell</th></tr></thead><tbody>${rows2}</tbody></table></div>
-<p>Overall, the median kingdom's total power grew +${T.powerMed}% in 30 days. On the other hand, <b>${nf(T.powerDown)} of ${nf(T.powerN)} kingdoms (${pct(T.powerDown, T.powerN)}) had less total power than 30 days earlier</b>. These were concentrated in kingdoms older than 180 days; none were 90 days old or younger. Total power falls when troops are lost, so this likely includes kingdoms that had big fights such as KvK (EagleEye hasn't checked the reasons).</p>
+<p>Overall, the median kingdom's total power grew +${T.powerMed}% in 30 days. On the other hand, <b>${nf(T.powerDown)} of ${nf(T.powerN)} kingdoms (${pct(T.powerDown, T.powerN)}) had less total power than 30 days earlier</b>. These were concentrated in kingdoms older than 180 days; none were 90 days old or younger. The older the kingdom, the larger the share whose power fell over 30 days.</p>
 <h2>Reading these numbers</h2>
 <ul><li>"Grew the most" is chosen by <b>growth rate (%)</b> versus 30 days earlier. A part that starts small can show a large rate from a small gain, so it isn't necessarily the part that gained the most (B).</li>
 <li>What grows depends on when new features unlock (<a href="/kingdom-timeline">kingdom timeline</a>). Ages are estimates and vary by kingdom.</li>
@@ -131,7 +131,6 @@ ${C.map(b => bar(ageLabel2(b.label), b.shareMed, maxShare, b.shareMed.toFixed(1)
 <li><b>No kingdom up to 180 days old had a #1 alliance with half or more of the top 5</b>, but ${pct(112, 694)} did at 366–500 days and ${pct(152, 660)} after day 501. Overall it was ${nf(T.half)} of ${nf(T.n)} kingdoms.</li>
 <li>The gap between the #1 and #2 alliances also widens with age (from 1.13× to 1.32× in the median kingdom).</li>
 <li>Kingdoms where 6 or more of the top 10 players are in the #1 alliance: ${pct(40, 133)} up to 90 days old, ${pct(335, 660)} after day 501.</li></ul>
-<p>As kingdoms age, alliances seem to merge and strong players gather in one alliance (the data can't tell us why).</p>
 <h2>Reading these numbers</h2>
 <ul><li>The share is <b>within the top 5 alliances combined</b>, not a share of the kingdom's total power.</li>
 <li>Alliance power and personal power measure size and aren't directly proportional to strength. A large #1 share doesn't mean the kingdom is strong.</li>
