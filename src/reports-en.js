@@ -3,7 +3,7 @@
 // 日本語版の文を直したら、ここも同じように直す。
 import { shell } from "./public-pages.js";
 import { stageLabelFromValue } from "./kvk-mystic.js";
-import { REPORTS, REPORTS_CSS, REPORT_DATE, MYSTIC_STATS, COHORT, COHORT_EXAMPLES, KVK_S23, GROWTH_BUCKETS, REPORT_DATE_2026_12, GROWTH_PARTS_2026_12, GROWTH_PARTS_TOTAL_2026_12, ALLIANCE_CONCENTRATION_2026_12, ALLIANCE_CONCENTRATION_TOTAL_2026_12 } from "./reports.js";
+import { REPORTS, REPORTS_CSS, REPORT_DATE, MYSTIC_STATS, COHORT, COHORT_EXAMPLES, KVK_S23, GROWTH_BUCKETS, REPORT_DATE_2026_12, GROWTH_PARTS_2026_12, GROWTH_PARTS_TOTAL_2026_12, ALLIANCE_CONCENTRATION_2026_12, ALLIANCE_CONCENTRATION_TOTAL_2026_12, KVK_S24, MYSTIC_TOP_GAP, MYSTIC_PAIRS, MYSTIC_SPREAD } from "./reports.js";
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const st = v => stageLabelFromValue(Math.round(v)) || "—";
@@ -139,6 +139,85 @@ ${C.map(b => bar(ageLabel2(b.label), b.shareMed, maxShare, b.shareMed.toFixed(1)
 <p class="rlinks">See each kingdom's top 5 alliances by choosing it from <a href="/kingdoms">Kingdoms</a>. To compare alliances in detail, use <a href="/alliance/compare">Alliance compare</a> (free sign-up).</p>`;
 }
 
+
+const SOURCE_NOTE_2026_12B = `<p class="rnote">Data: EagleEye's KvK Season 24 matchups and totals for all kingdoms (as of ${REPORT_DATE_2026_12}; Mystic Trial records from around Nov 29, 2026). EagleEye is an unofficial Kingshot service.</p>`;
+const TRIAL_JA_EN = { "闘技場": "Coliseum", "生命の森": "Forest of Life", "水晶鉱山": "Crystal Cave", "知識の枢軸": "Knowledge Nexus", "溶岩要塞": "Molten Fort", "輝光の塔": "Radiant Spire" };
+const GROWTH_EN = { "闘技場": "heroes and hero gear", "生命の森": "pets", "水晶鉱山": "governor charms", "知識の枢軸": "research", "溶岩要塞": "governor gear", "輝光の塔": "everything" };
+const stageEn = j => TRIAL_JA_EN[j] || j;
+
+function body7() {
+  const k = KVK_S24, o = KVK_S23;
+  const dec24 = k.powerLeaderAlsoMystic + k.powerLeaderBehind;
+  const rows = [
+    ["One side ahead in all six (6-0)", pct(o.sweep, o.pairs), pct(k.sweep, k.compared)],
+    ["Even at 3-3", pct(o.even, o.pairs), pct(k.even, k.compared)],
+    ["More power, also ahead in Mystic Trial", pct(o.powerLeaderAlsoMystic, o.decided), pct(k.powerLeaderAlsoMystic, dec24)],
+    ["20%+ power gap, smaller side ahead", pct(o.powerLeaderBehind20, o.decided), pct(k.powerLeaderBehind20, dec24)],
+    ["Power gap between the two (average)", o.avgPowerRatio + "×", k.avgPowerRatio + "×"]
+  ].map(([a, b, c]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td><td><b>${esc(c)}</b></td></tr>`).join("");
+  return `<p>We compared all ${nf(k.pairs)} matchups in KvK Season ${k.season} by each kingdom's best record in the six Mystic Trials (the same comparison as EagleEye's <a href="/kvk/s${k.season}">KvK matchups</a>), side by side with the previous season (<a href="/reports/kvk-s23-matchups">Season 23 analysis</a>).</p>
+<p>We compared the <b>${nf(k.compared)} matchups</b> where both kingdoms have records. The other ${nf(k.noData)} pair two kingdoms under 280 days old.</p>
+<h2>How the matchups split</h2>
+${bar("One side ahead in all six (6-0)", k.sweep, k.compared, `${nf(k.sweep)} (${pct(k.sweep, k.compared)})`)}${bar("Even at 3-3", k.even, k.compared, `${nf(k.even)} (${pct(k.even, k.compared)})`)}
+<p><b>About one matchup in four</b> had one side ahead in all six trials, and about one in ten was even at 3-3 — almost the same as Season 23.</p>
+<h2>Is the kingdom with more power also ahead in Mystic Trial?</h2>
+${bar("More power, also ahead", k.powerLeaderAlsoMystic, dec24, `${nf(k.powerLeaderAlsoMystic)} (${pct(k.powerLeaderAlsoMystic, dec24)})`)}${bar("Less power, ahead", k.powerLeaderBehind, dec24, `${nf(k.powerLeaderBehind)} (${pct(k.powerLeaderBehind, dec24)})`)}
+<p>Of the ${nf(dec24)} matchups that weren't even and didn't have equal power, <b>the kingdom with more power was also ahead in Mystic Trial in only ${pct(k.powerLeaderAlsoMystic, dec24)}</b> — under half again, as in Season 23 (${pct(o.powerLeaderAlsoMystic, o.decided)}). Between kingdoms of similar power, which has more power tells you nothing about the gap in top players' records.</p>
+<h2>Compared with Season 23</h2>
+<div class="rtable"><table><thead><tr><th></th><th>Season 23</th><th>Season 24</th></tr></thead><tbody>${rows}</tbody></table></div>
+<ul><li><b>The power gap between paired kingdoms shrank from ${o.avgPowerRatio}× to ${k.avgPowerRatio}× on average</b>: kingdoms of more similar power are being matched. The median gap in kingdom age is ${k.ageGapMed} days.</li>
+<li><b>${k.repeat}</b> kingdoms were paired with the same opponent as in Season 23.</li>
+<li>Of the kingdoms compared in both seasons, ${pct(k.sameSide, k.sameSideBoth)} were on the same side (ahead both times or behind both times). For four in ten, a new opponent flipped the result.</li></ul>
+<h2>Reading these numbers</h2>
+<ul><li>Mystic Trial records are from around Nov 29; total power is as of ${REPORT_DATE_2026_12}. These are not numbers from during KvK.</li>
+<li>KvK is decided by prep-phase points and the fight for the castle. This article doesn't predict results.</li></ul>
+<p class="rlinks"><a href="/kvk/s${k.season}">See all KvK Season ${k.season} matchups</a></p>`;
+}
+
+function body8() {
+  const rows = MYSTIC_TOP_GAP.map(m => `<tr><th>${esc(stageEn(m.label))}</th><td>${esc(m.medBest)}</td><td>${esc(m.medAvg)}</td><td>${(m.gapMed / 10).toFixed(1)} chapters</td><td>${m.ratio.toFixed(1)}%</td><td>${m.lone} / ${m.top10}</td></tr>`).join("");
+  const maxGap = Math.max(...MYSTIC_TOP_GAP.map(m => m.gapMed));
+  const rho = MYSTIC_TOP_GAP.map(m => m.rho);
+  return `<p>For each trial, the kingdom page shows the kingdom's <b>best record</b> and the <b>top 10 average</b>. How many kingdoms have only one standout player? We compared all ${nf(MYSTIC_TOP_GAP[0].n)} kingdoms with records.</p>
+<h2>Gap between the best record and the top 10 average (median kingdom)</h2>
+${MYSTIC_TOP_GAP.map(m => bar(stageEn(m.label), m.gapMed, maxGap, (m.gapMed / 10).toFixed(1) + " ch.")).join("")}
+<div class="rtable"><table><thead><tr><th>Trial</th><th>Best record</th><th>Top 10 average</th><th>Gap</th><th>Average ÷ best</th><th>Only #1 strong</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p>"Only #1 strong" counts kingdoms whose best record is in the top 10% of all kingdoms while their top 10 average is below the median (out of the kingdoms whose best record is in the top 10%).</p>
+<h2>What we found</h2>
+<ul><li><b>The top 10 average is 83–88% of the best record.</b> The gap is about 10 chapters in Coliseum and Radiant Spire, and 4–6 chapters in the other four.</li>
+<li><b>Kingdoms where only the #1 is strong barely exist.</b> Of the roughly 180 kingdoms per trial whose best record is in the top 10%, only 1–3 had a top 10 average below the median.</li>
+<li>The rank correlation between the best record and the top 10 average is ${Math.min(...rho).toFixed(2)}–${Math.max(...rho).toFixed(2)}: <b>a kingdom with a high best record has a strong top 10 overall.</b></li></ul>
+<p>EagleEye's KvK matchup comparison uses each kingdom's best record. This shows the best record works as a guide to a kingdom's whole top tier, not just one player.</p>
+<h2>Reading these numbers</h2>
+<ul><li>Records are "chapter-stage" (10 stages per chapter). Trials progress at different speeds, so don't compare across trials.</li>
+<li>Mystic Trial records are a guide to account builds, not to a kingdom's overall strength.</li></ul>
+<p class="rlinks">See your kingdom's best record and top 10 average by choosing it from <a href="/kingdoms">Kingdoms</a>.</p>`;
+}
+
+function body9() {
+  const sp = MYSTIC_SPREAD;
+  const rows = MYSTIC_PAIRS.map(([a, b, r]) => `<tr><th>${esc(stageEn(a))} × ${esc(stageEn(b))}</th><td><b>${r.toFixed(2)}</b></td><td>${esc(GROWTH_EN[a])} / ${esc(GROWTH_EN[b])}</td></tr>`).join("");
+  const bestRows = Object.entries(sp.best).map(([k, v]) => bar(stageEn(k), v, sp.n, `${nf(v)} (${pct(v, sp.n)})`)).join("");
+  return `<p>Each of the six Mystic Trials tests a different part of an account (<a href="/guides/mystic-trial">Mystic Trial basics</a>, Japanese): Coliseum heroes, Forest of Life pets, Crystal Cave governor charms, Knowledge Nexus research, Molten Fort governor gear, and Radiant Spire everything. How closely do a kingdom's best records line up across trials? We checked the ${nf(sp.n)} kingdoms with records in all six.</p>
+<h2>Rank correlation between trials (best record)</h2>
+<div class="rtable"><table><thead><tr><th>Pair</th><th>Correlation</th><th>What each tests</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p>The closer to 1, the more a kingdom ranked high in one trial also ranks high in the other.</p>
+<h2>What we found</h2>
+<ul><li><b>Coliseum and Radiant Spire correlate at 0.98</b>, the strongest pair. Heroes count in both.</li>
+<li><b>Crystal Cave (charms) and Molten Fort (governor gear) correlate at 0.96</b>: governor charms and gear grow together.</li>
+<li><b>Knowledge Nexus (research) is the most independent trial</b> (0.71 with Molten Fort, 0.73 with Crystal Cave). Research progress differs by kingdom separately from gear and charms.</li>
+<li>Every pair is above 0.7: a kingdom strong in one trial is broadly strong in the others.</li></ul>
+<h2>Each kingdom's strongest trial</h2>
+<p>For each kingdom, we counted the trial where it ranks best among all kingdoms.</p>
+${bestRows}
+<p>Knowledge Nexus, Molten Fort and Forest of Life are each the strongest trial for just over a fifth of kingdoms; Radiant Spire is the strongest for only ${pct(sp.best["輝光の塔"], sp.n)}. Since everything counts in Radiant Spire, its rank sits close to the average of the others.</p>
+<p>The gap between a kingdom's best and worst trial ranks is ${sp.spreadMed} percentage points for the median kingdom. ${nf(sp.wide)} kingdoms (${pct(sp.wide, sp.n)}) have a gap of 50 points or more — clear strengths and weaknesses.</p>
+<h2>Reading these numbers</h2>
+<ul><li>These compare each kingdom's best records; the top player can differ between trials.</li>
+<li>Correlations are Spearman rank correlations.</li></ul>
+<p class="rlinks">See your kingdom's rank in each trial by choosing it from <a href="/kingdoms">Kingdoms</a>.</p>`;
+}
+
 // 日本語版と同じ slug・同じ順番
 export const REPORTS_EN = Object.freeze({
   "mystic-trial-distribution-2026-11": { title: "Mystic Trial across all 2,621 kingdoms: how far have the best records got?", lead: "For each of the six trials, the distribution of each kingdom's best record and how it differs by kingdom age.", findings: ["The median kingdom's best record is 70-1 in Radiant Spire and 66-8 in Coliseum. Forest of Life (26-9) and Knowledge Nexus (29-2) progress more slowly.", "The average best Radiant Spire record is 34-8 for kingdoms up to 180 days old and 84-6 for kingdoms 366+ days old. Compare kingdoms of a similar age."], body: body1 },
@@ -146,7 +225,10 @@ export const REPORTS_EN = Object.freeze({
   "kvk-s23-matchups": { title: "KvK Season 23 matchup analysis: is the kingdom with more power also ahead in Mystic Trial?", lead: "We compared the six Mystic Trials in all 1,219 matchups and counted how this relates to total power.", findings: ["The kingdom with more power was also ahead in Mystic Trial in 44.8% of matchups (481 of 1,073). Less than half.", "319 matchups (26.2%) had one side ahead in all six trials; 146 (12%) were even at 3-3."], body: body3 },
   "young-kingdom-growth-2026-11": { title: "How fast do new kingdoms grow? Power growth by kingdom age", lead: "We split all 2,621 kingdoms by age and compared their 7-day power growth.", findings: ["Kingdoms up to 30 days old grow their power by 46% a week on average. It's 9% at 31–60 days and settles at around 5–6% from day 61.", "Older kingdoms gain larger amounts (about 5.0B on average at 366+ days)."], body: body4 },
   "power-growth-breakdown-2026-12": { date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12, title: "Which part of total power grew in the last 30 days? Differences by kingdom age", lead: "We counted each kingdom's fastest-growing part of total power over the last 30 days by kingdom age, to see how what grows changes with a kingdom's stage.", findings: ["Among kingdoms up to 180 days old, troop power grew the most in 81.3%. Research power was never the fastest-growing part.", "After day 181, research power is the fastest-growing part in most kingdoms (63.6%).", "12.3% of kingdoms had less total power than 30 days earlier, concentrated in kingdoms older than 180 days."], body: body5 },
-  "alliance-concentration-2026-12": { date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12, title: "Is a kingdom's power gathered in its #1 alliance? A look at the top 5 alliances and top 10 players", lead: "From each kingdom's top 5 alliances and its top 10 players' alliances, we compared how much power is gathered in the #1 alliance by kingdom age.", findings: ["The #1 alliance's share of the top 5 (median kingdom) is 25.4% up to 90 days and 39.3% after day 501. The older the kingdom, the more concentrated.", "A #1 alliance with half or more of the top 5: none up to 180 days old, 23.0% after day 501."], body: body6 }
+  "alliance-concentration-2026-12": { date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12, title: "Is a kingdom's power gathered in its #1 alliance? A look at the top 5 alliances and top 10 players", lead: "From each kingdom's top 5 alliances and its top 10 players' alliances, we compared how much power is gathered in the #1 alliance by kingdom age.", findings: ["The #1 alliance's share of the top 5 (median kingdom) is 25.4% up to 90 days and 39.3% after day 501. The older the kingdom, the more concentrated.", "A #1 alliance with half or more of the top 5: none up to 180 days old, 23.0% after day 501."], body: body6 },
+  "kvk-s24-matchups": { date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12B, title: "KvK Season 24 matchup analysis: what changed from Season 23?", lead: "We compared all 1,250 matchups across the six Mystic Trials, looked at how this relates to total power, and at what changed from the previous season.", findings: ["The kingdom with more power was also ahead in Mystic Trial in 43.6% of matchups — under half again, after 44.8% in Season 23.", "The average power gap between paired kingdoms shrank from 1.38× to 1.22×. No kingdom got the same opponent as in Season 23."], body: body7 },
+  "mystic-top-vs-top10-2026-12": { date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12B, title: "Is only the #1 strong? Mystic Trial best records vs the top 10 average", lead: "Across all 1,852 kingdoms, we measured the gap between each kingdom's best record and its top 10 average in each trial.", findings: ["The top 10 average is 83–88% of the best record: about 10 chapters behind in Coliseum and Radiant Spire, 4–6 in the others.", "Kingdoms where only the #1 is strong barely exist (1–3 of the ~180 kingdoms per trial with a top-10% best record)."], body: body8 },
+  "mystic-stage-correlation-2026-12": { date: REPORT_DATE_2026_12, note: SOURCE_NOTE_2026_12B, title: "Do the six Mystic Trials grow together? How trials relate, and each kingdom's strengths", lead: "Across 1,776 kingdoms with records in all six trials, we measured how trial ranks relate and which trial each kingdom is strongest in.", findings: ["Coliseum and Radiant Spire (both hero-driven) correlate at 0.98; Crystal Cave and Molten Fort (charms and gear) at 0.96.", "Knowledge Nexus (research) is the most independent trial. 6% of kingdoms have clear strengths and weaknesses."], body: body9 }
 });
 
 export function renderReportsIndexEn({ origin = "" } = {}) {
