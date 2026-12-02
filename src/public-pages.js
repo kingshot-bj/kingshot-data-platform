@@ -25,6 +25,16 @@ export const PUBLIC_CACHE_SECONDS = 300;
 // ・王国・同盟・KvK組み合わせ：データは1日1回＋KvK中のスコア → 1時間
 // ・英雄・ツール・タイムライン：中身はデプロイの時しか変わらない → 6時間
 export const PUBLIC_CACHE_TTL = Object.freeze({ data: 3600, static: 21600 });
+// ブラウザ（主人・利用者の端末）に覚えさせる時間。サーバー側（Cloudflare）の一時保存より短くして、
+// 新しい版を出したら数分で端末にも届くようにする（2026-12-02：直したペットカタログが古いまま見えていた）
+export const BROWSER_CACHE_SECONDS = 300;
+
+// サーバー側の一時保存の鍵。版（デプロイ）ごとに変えて、新しい版を出したら古いページを使わない。
+export function publicCacheKeyUrl(url, version = "") {
+  const key = new URL(url);
+  if (version) key.searchParams.set("__v", String(version).slice(0, 40));
+  return key.toString();
+}
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

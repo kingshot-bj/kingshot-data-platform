@@ -67,7 +67,7 @@ import { renderGoldTechPage } from "./gold-tech.js";
 import { renderKvkMatchupsPage, loadSeasonMatchups, currentKvkSeason } from "./kvk-matchups-page.js";
 import { runKvkMysticCollection, ensureKingdomMysticCurrent, fetchAndStoreKingdomMystic } from "./kvk-mystic.js";
 import { renderHeroPage, heroNameBySlug, renderHeroNotFoundPage } from "./hero-pages.js";
-import { loadPublicKingdom, renderPublicKingdomPage, publicKingdomExists, shell as publicShell, renderPublicKingdomNotFound, renderNotFoundPage, renderPublicTimelinePage, loadPublicKingdomIds, loadIndexableKingdomIds, renderPublicKingdomsIndex, renderRobotsTxt, renderSitemapXml, renderAdsTxt, publicOrigin, PUBLIC_CACHE_SECONDS, PUBLIC_CACHE_TTL } from "./public-pages.js";
+import { loadPublicKingdom, renderPublicKingdomPage, publicKingdomExists, shell as publicShell, renderPublicKingdomNotFound, renderNotFoundPage, renderPublicTimelinePage, loadPublicKingdomIds, loadIndexableKingdomIds, renderPublicKingdomsIndex, renderRobotsTxt, renderSitemapXml, renderAdsTxt, publicOrigin, PUBLIC_CACHE_SECONDS, PUBLIC_CACHE_TTL, BROWSER_CACHE_SECONDS, publicCacheKeyUrl } from "./public-pages.js";
 import { legacyHostRedirect, isPreviewEnv } from "./site-origin.js";
 import { previewReadOnlyEnv, installPreviewFetchGuard } from "./preview-readonly.js";
 import { renderPreviewLoginPage, applyPreviewRole, previewRoleOf, PREVIEW_ROLES, safeEqual, previewLoginLimited, notePreviewLoginFailure, PREVIEW_GATE_COOKIE, PREVIEW_GATE_MAX_AGE, GUEST, isPreviewGateOpenPath, safeNextPath } from "./preview-login.js";
@@ -4850,6 +4850,7 @@ const worker = {
     // プレビューは本番の D1・R2 を読むだけ（書き込み・Queue・外部 fetch を止める）。preview-readonly.js
     if (isPreviewEnv(env)) { env = previewReadOnlyEnv(env); installPreviewFetchGuard(); }
     setSystemEventQueue(env.SYSTEM_EVENT_QUEUE);
+    deployVersion = env.CF_VERSION_METADATA?.id || "";
     const url = new URL(request.url);
     const requestTraceId = request.headers.get("x-eagle-eye-trace-id") || systemTraceId("http");
     configureAdsense(env);
@@ -5902,12 +5903,22 @@ async function handleSwordlandPage(request, env) {
   return eagleEyeHtmlResponse(renderSwordlandPage({ state, isOwner, ownerMatchups }));
 }
 
+// 今動いている版（デプロイ）の ID。fetch のはじめに入れる。公開ページの一時保存の鍵に使う。
+let deployVersion = "";
+
+// 公開ページの一時保存。サーバー側（Cloudflare）には maxAge 秒、端末には BROWSER_CACHE_SECONDS 秒だけ覚えさせる。
+// 鍵に版を入れるので、新しい版を出すと古いページは使わない（2026-12-02：デプロイ後も最大 6 時間古いページが出ていた）。
 async function servePublicCached(request, executionContext, build, maxAge = PUBLIC_CACHE_SECONDS) {
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const key = new Request(new URL(request.url).toString(), { method: "GET" });
+  const key = new Request(publicCacheKeyUrl(request.url, deployVersion), { method: "GET" });
+  const forBrowser = res => {
+    const out = new Response(res.body, res);
+    if (out.ok) out.headers.set("cache-control", "public, max-age=" + Math.min(maxAge, BROWSER_CACHE_SECONDS));
+    return out;
+  };
   if (cache) {
     const hit = await cache.match(key).catch(() => null);
-    if (hit) return hit;
+    if (hit) return forBrowser(hit);
   }
   const built = await build();
   const response = new Response(built.body, built);
@@ -5916,7 +5927,7 @@ async function servePublicCached(request, executionContext, build, maxAge = PUBL
     const put = cache.put(key, response.clone()).catch(() => {});
     if (executionContext?.waitUntil) executionContext.waitUntil(put); else await put;
   }
-  return response;
+  return forBrowser(response);
 }
 
 // 英雄の欠片 計算: public calculator; signed-in users also get their own heroes.
