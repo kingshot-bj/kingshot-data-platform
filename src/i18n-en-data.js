@@ -20,7 +20,7 @@ export const DATA_EN = [
   ["グレイウルフ・オオヤマネコ・オックス", "Gray Wolf, Lynx, Bison"], ["チーター・ヘラジカ", "Cheetah, Moose"], ["ライオン・グリズリー", "Lion, Grizzly Bear"],
   ["ジャイアントライノ・巨大蛮牛", "Giant Rhino, Mighty Bison"], ["巨大ヘラジカ・巨大黒豹", "Great Moose, Alpha Black Panther"],
   ["巨大ウォーベアー", "Ironclad War Bear"], ["巨大戦象・巨大白獅子", "Ironclad War Elephant, Regal White Lion"],
-  ["マスター（最初の3人）", "Masters (first three)"], ["マスター（4人目）", "Master (fourth)"], ["マスター（追加）", "Masters (more)"], ["ヴァローラ・パン・ローマン", "Valora, Pan, Roman"], ["カシア", "Cassia"], ["グィネヴィア・ウィルソン", "Guinevere, Wilson"], ["アエナ・イスノール", "Aena, Isnor"],
+  ["マスター（最初の3人）", "Masters (first three)"], ["マスター（4人目）", "Master (fourth)"], ["マスター（追加）", "Masters (more)"], ["ヴィラ・パーン・ローマン", "Valora, Pan, Roman"], ["カスティリャ", "Cassia"], ["グウィン・ウィルソン", "Guinevere, Wilson"], ["エイナ・イスノ", "Aena, Isnor"],
   // よく出る語
   ["総力", "Power"], ["英雄", "Heroes"], ["王国", "Kingdom"], ["互角", "Even"], ["なし", "None"], ["目標", "Target"], ["合計", "Total"], ["研究", "Research"],
   ["表示", "Show"], ["更新", "Updated"], ["種類", "types"], ["今", "Now"], ["組", "matchups"], ["ペット", "Pets"], ["イベント", "Events"], ["マスター", "Master"],

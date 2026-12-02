@@ -36,12 +36,12 @@ test("growth summary records age_days; public page shows the timeline", () => {
   assert.match(html, /第6世代 SSR英雄[\s\S]*あと29日/);
 });
 
-test("マスターは10人が4回に分けて来る（カシアは最初の3人に入らない）・ペットの解放日は出典の幅", () => {
+test("マスターは10人が4回に分けて来る（カスティリャは最初の3人に入らない）・ペットの解放日は出典の幅", () => {
   const masters = KINGDOM_TIMELINE.filter(m => m.category === "master");
-  assert.deepEqual(masters.map(m => [m.from, m.detail]), [[95, "ヴァローラ・パン・ローマン"], [155, "カシア"], [197, "グィネヴィア・ウィルソン"], [281, "アエナ・イスノール"]]);
+  assert.deepEqual(masters.map(m => [m.from, m.detail]), [[95, "ヴィラ・パーン・ローマン"], [155, "カスティリャ"], [197, "グウィン・ウィルソン"], [281, "エイナ・イスノ"]]);
   assert.ok(!KINGDOM_TIMELINE.some(m => m.category === "hero" && /マスター/.test(m.title)), "マスターを英雄に入れない");
   const pet = gen => KINGDOM_TIMELINE.find(m => m.category === "pet" && m.title === `第${gen}世代ペット`);
   assert.deepEqual([pet(2).from, pet(2).to], [72, 80]);
   assert.deepEqual([pet(7).from, pet(7).to], [440, 449]);
-  assert.match(renderKingdomTimelineSection(160, { kid: 1 }), /カシア/);
+  assert.match(renderKingdomTimelineSection(160, { kid: 1 }), /カスティリャ/);
 });
