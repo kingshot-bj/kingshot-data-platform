@@ -45,6 +45,8 @@ const TOOLS = [
   ["/tools/gold", "🪙", "黄金計算", "建物ごとのG1〜8"],
   ["/tools/gold-tech", "🔬", "黄金研究計算", "T11研究の必要数"],
   ["/hero-catalog", "🦸", "英雄カタログ", "全英雄のスキル"],
+  ["/pet-catalog", "🐾", "ペットカタログ", "全14匹の解放時期とスキル"],
+  ["/master-catalog", "🎓", "マスターカタログ", "全10人の担当とスキル"],
   ["/kingdom-timeline", "🗓️", "王国タイムライン", "開設何日目に何が解放されるか"],
   ["/guide", "📖", "使い方", "ページの見方・用語集・よくある質問"]
 ];
@@ -55,6 +57,8 @@ const TOOLS_EN = [
   ["/tools/gold", "🪙", "Gold calculator", "G1–G8 per building (Japanese)"],
   ["/tools/gold-tech", "🔬", "Gold research calculator", "T11 research costs (Japanese)"],
   ["/hero-catalog", "🦸", "Hero catalog", "Skills of every hero (Japanese)"],
+  ["/pet-catalog", "🐾", "Pet catalog", "Unlock days and skills of all 14 pets (Japanese)"],
+  ["/master-catalog", "🎓", "Master catalog", "What all 10 Masters do (Japanese)"],
   ["/kingdom-timeline", "🗓️", "Kingdom timeline", "What unlocks on which server day (Japanese)"],
   ["/en/guides", "📖", "Event basics", "Swordland, Summit League, KvK"]
 ];

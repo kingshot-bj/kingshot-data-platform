@@ -1,8 +1,9 @@
 // 読み物：イベントの基本（/guides）。2026-11-19
 // ・複数の攻略サイト・公式ヘルプの説明を読み比べ、一致している事実だけを EagleEye の言葉でまとめたもの（文章の転載・直訳はしない）。
-// ・一致している事実は言い切る（「〜とする解説があります」と人のせいにしない・主人の指摘 2026-12-02）。出典は記事の最後の注記に1回だけ書く。
+// ・一致している事実は言い切る（「〜とする解説があります」と人のせいにしない・主人の指摘 2026-12-02）。
+// ・記事には出典やしらべ方の細かい説明を書かず「EagleEye 調べ」とする（主人の判断 2026-12-02）。照合は今まで通り2つ以上の出典で行う。
 // ・「意見が分かれる」「ゲーム内で確かめてください」も言い換えただけで同じ（主人の指摘 2026-12-02）。割れている点は EagleEye として答えを決めるか、書かない。
-//   「ゲーム内の案内で確かめて」は記事の最後の注記（noteFor）の1回だけ。
+
 // ・総力は強さと比例しない（docs/KINGSHOT_GAME_KNOWLEDGE.md）。勝敗の予想はしない。
 // ・EagleEye のデータで分かることは、データの日付つきで書く（独自の内容）。
 import { shell } from "./public-pages.js";
@@ -11,7 +12,7 @@ import { GUIDES_EN } from "./guides-en.js";
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const GUIDE_DATE = "2026-11-19";
-const noteFor = (date, sources = null) => `<p class="gnote">この記事は、${sources ? `攻略サイト（${esc(sources.join("・"))}）` : "公開されている攻略サイトや公式ヘルプ"}の説明を EagleEye が読み比べ、一致している内容をまとめたものです（${date} 時点）。イベントの決まりはアップデートで変わることがあります。いちばん新しい内容は、ゲーム内のイベントの案内（ルール）で確かめてください。EagleEye はキングショットの非公式サービスです。</p>`;
+const noteFor = date => `<p class="gnote">EagleEye 調べ（${date} 時点）。イベントの決まりはアップデートで変わることがあります。EagleEye はキングショットの非公式サービスです。</p>`;
 
 const GUIDES = [
   {
@@ -146,7 +147,6 @@ const GUIDES = [
   {
     date: "2026-12-02",
     slug: "mystic-trial",
-    sources: ["kingshotmastery.com", "kingshot.net", "kingshotguide.org"],
     title: "秘境の試練とは？ 6種類のしくみと記録の見方",
     lead: "役場19で開く PvE「秘境の試練」の6種類の違い、挑戦の回数と報酬のしくみ、EagleEye で王国の記録を見るときの注意をまとめました。",
     points: ["6種類のステージが曜日ごとに開き、種類ごとに効く育成の要素が決まっている", "日曜の輝光の塔以外は用意された兵士で挑むので、兵士の数より育成の差が出やすい", "記録は種類ごとに進み方が違う。同じ種類・開設日数が近い王国どうしで比べる"],
@@ -169,7 +169,7 @@ const GUIDES = [
 
 <h2>兵士の数より育成の差が出る</h2>
 <p>輝光の塔以外の5種類では、<b>全員に同じレベル（Lv.10）の兵士が用意されます</b>。そのため、兵士をたくさん持っていても有利になりません。差がつくのは、その種類で効く育成の要素です。</p>
-<p>輝光の塔だけは<b>自分の兵士</b>で挑みます。輝光の塔で兵士がけがをすることはありません（公式のお知らせ）。</p>
+<p>輝光の塔だけは<b>自分の兵士</b>で挑みます。輝光の塔で兵士がけがをすることはありません。</p>
 <p>英雄を選ぶ意味が大きいのは、英雄が効く闘技場と輝光の塔です。ほかの4種類では、英雄を入れ替えても結果はあまり変わりません。</p>
 
 <h2>挑戦の回数</h2>
@@ -203,7 +203,6 @@ const GUIDES = [
   {
     date: "2026-12-02",
     slug: "bear-hunt",
-    sources: ["kingshotmastery.com", "kingshot.net", "kingshotguide.org"],
     title: "熊狩りとは？ 集結の流れと準備しておくこと",
     lead: "同盟のみんなで熊に集結を出す「熊狩り」のしくみと、集結主・参加者それぞれの役割、始まる前に準備しておくことをまとめました。",
     points: ["同盟の R4・R5 が始める30分の PvE。熊は反撃せず、兵士はけがもしない", "集結主は自分の能力値と英雄3人のスキル、参加者は兵士と1人目の英雄の遠征スキル1つを出す", "攻撃と殺傷力が大事。弓兵を多めにし、罠の強化のための任務を毎日こなす"],
@@ -260,7 +259,6 @@ const GUIDES = [
   {
     date: "2026-12-02",
     slug: "rally-garrison",
-    sources: ["kingshotmastery.com", "kingshot.net", "kingshotguide.org"],
     title: "集結と駐屯のしくみ：集結主と参加者で効くものの違い",
     lead: "KvK・聖剣争奪・熊狩りなどで使う「集結」と、仲間を守る「駐屯」のしくみを、集結主と参加者で何が効くのかを中心にまとめました。",
     points: ["集結では、集結主の能力値・装備と英雄3人のスキルが部隊全体に使われる", "参加者が出すのは兵士と、1人目の英雄の遠征スキル1つ（集結全体で上位4つまで）", "駐屯は大使館の容量まで仲間の兵士を受け入れるしくみ。守る編成は歩兵6割が基本"],
@@ -320,7 +318,7 @@ export const GUIDE_LIST = Object.freeze(GUIDES.map(({ slug, title, lead, points 
 // 英語版はまだ一部の記事だけ（GUIDE_SLUGS_EN）。英語版がない記事は日本語版だけで、hreflang も出さない（i18n.js の EN_PAGES）。
 if (GUIDES_EN.map(g => g.slug).join(",") !== GUIDE_SLUGS_EN.join(",")) throw new Error("GUIDES_EN slugs mismatch");
 export const GUIDE_LIST_EN = Object.freeze(GUIDES_EN.map(({ slug, title, lead, points }) => ({ slug, title, lead, points })));
-const NOTE_EN = `<p class="gnote">EagleEye compared publicly available guides and the official help, and summarized the points they agree on (as of ${GUIDE_DATE}). Event rules can change with updates — always check the in-game event info for the latest rules. EagleEye is an unofficial Kingshot service.</p>`;
+const NOTE_EN = `<p class="gnote">Researched by EagleEye (as of ${GUIDE_DATE}). Event rules can change with updates. EagleEye is an unofficial Kingshot service.</p>`;
 
 const CSS = `<style>article h2{font-size:18px;margin:26px 0 8px}article p,article li{font-size:14px;line-height:1.9}article ul,article ol{padding-left:20px}.gmeta{font-size:12px;color:var(--ee-subtext)}.gpoints{border:1px solid var(--ee-border-soft);border-radius:12px;background:var(--ee-panel);padding:10px 14px 10px 30px;margin:12px 0}.gpoints li{font-size:13px}.gnote{margin-top:24px;font-size:11px;color:var(--ee-subtext);line-height:1.7}.gwarn{font-size:13px;padding:10px 12px;border-radius:10px;border:1px dashed var(--ee-border-soft)}.glist{display:grid;gap:10px}.gcard{display:block;padding:14px;border:1px solid var(--ee-border-soft);border-radius:12px;background:var(--ee-panel);text-decoration:none;color:inherit}.gcard b{display:block;font-size:15px;margin-bottom:4px}.gcard small{display:block;color:var(--ee-subtext);font-size:12px;line-height:1.6}.gcard em{display:inline-block;margin-top:6px;font-style:normal;font-size:12px;color:var(--ee-cyan)}</style>`;
 
@@ -334,17 +332,17 @@ export function renderGuidesIndex({ origin = "", lang = "ja" } = {}) {
       { "@type": "CollectionPage", name: "Kingshot event basics", url: origin + "/en/guides", inLanguage: "en", mainEntity: { "@type": "ItemList", itemListElement: GUIDE_LIST_EN.map((g, i) => ({ "@type": "ListItem", position: i + 1, url: origin + "/en/guides/" + g.slug, name: g.title })) } },
       { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "EagleEye", item: origin + "/en" }, { "@type": "ListItem", position: 2, name: "Event basics", item: origin + "/en/guides" }] }
     ] } : null;
-    return shell({ title: "Kingshot event basics — Swordland Showdown, Summit League, KvK | EagleEye", description: "How Kingshot's Swordland Showdown, Swordland Summit League and KvK work, summarized from guides and the official help.", canonical: origin + "/en/guides", body, jsonLd, origin, lang: "en" });
+    return shell({ title: "Kingshot event basics — Swordland Showdown, Summit League, KvK | EagleEye", description: "How Kingshot's Swordland Showdown, Swordland Summit League and KvK work.", canonical: origin + "/en/guides", body, jsonLd, origin, lang: "en" });
   }
   const list = GUIDE_LIST.map(g => `<a class="gcard" href="/guides/${g.slug}"><b>${esc(g.title)}</b><small>${esc(g.lead)}</small><em>読む →</em></a>`).join("");
   const body = `${CSS}<nav class="crumbs"><a href="/">EagleEye</a> › イベントの基本</nav>
-<h1>イベントの基本</h1><p class="lead">キングショットの主なイベント（KvK・聖剣争奪・聖剣頂上リーグ・秘境の試練・熊狩り）の流れと、集結・駐屯のしくみ、EagleEye での使い方をまとめた読み物です。どの記事も、複数の攻略サイトや公式ヘルプを読み比べ、一致している内容だけを EagleEye の言葉で書いています。数字の分析は <a href="/reports">データレポート</a> にあります。</p>
+<h1>イベントの基本</h1><p class="lead">キングショットの主なイベント（KvK・聖剣争奪・聖剣頂上リーグ・秘境の試練・熊狩り）の流れと、集結・駐屯のしくみ、EagleEye での使い方をまとめた読み物です。数字の分析は <a href="/reports">データレポート</a> にあります。</p>
 <div class="glist">${list}</div>${noteFor(GUIDE_DATE)}`;
   const jsonLd = origin ? { "@context": "https://schema.org", "@graph": [
     { "@type": "CollectionPage", name: "キングショット イベントの基本", url: origin + "/guides", inLanguage: "ja", mainEntity: { "@type": "ItemList", itemListElement: GUIDE_LIST.map((g, i) => ({ "@type": "ListItem", position: i + 1, url: origin + "/guides/" + g.slug, name: g.title })) } },
     { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "EagleEye", item: origin + "/" }, { "@type": "ListItem", position: 2, name: "イベントの基本", item: origin + "/guides" }] }
   ] } : null;
-  return shell({ title: "キングショット イベントの基本（KvK・聖剣争奪・秘境の試練・熊狩り・集結） | EagleEye", description: "キングショット（KingShot）の KvK・聖剣争奪・聖剣頂上リーグ・秘境の試練・熊狩りの流れと準備、集結と駐屯のしくみを、攻略サイトや公式ヘルプを読み比べてまとめました。", canonical: origin + "/guides", body, jsonLd, origin });
+  return shell({ title: "キングショット イベントの基本（KvK・聖剣争奪・秘境の試練・熊狩り・集結） | EagleEye", description: "キングショット（KingShot）の KvK・聖剣争奪・聖剣頂上リーグ・秘境の試練・熊狩りの流れと準備、集結と駐屯のしくみをまとめました。", canonical: origin + "/guides", body, jsonLd, origin });
 }
 
 export function renderGuide(slug, { origin = "", lang = "ja" } = {}) {
@@ -371,7 +369,7 @@ ${NOTE_EN}</article>
 <article><h1>${esc(g.title)}</h1><p class="gmeta">${g.date || GUIDE_DATE} 公開・EagleEye</p><p class="lead">${esc(g.lead)}</p>
 <ul class="gpoints">${g.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul>
 ${g.body()}
-${noteFor(g.date || GUIDE_DATE, g.sources)}</article>
+${noteFor(g.date || GUIDE_DATE)}</article>
 <h2>ほかの記事</h2><ul>${others}<li><a href="/reports">データレポート</a></li></ul>`;
   const jsonLd = { "@context": "https://schema.org", "@graph": [
     { "@type": "Article", headline: g.title, description: g.lead, datePublished: g.date || GUIDE_DATE, dateModified: g.date || GUIDE_DATE, inLanguage: "ja", author: { "@type": "Organization", name: "EagleEye" }, publisher: { "@type": "Organization", name: "EagleEye" }, mainEntityOfPage: origin + "/guides/" + g.slug },

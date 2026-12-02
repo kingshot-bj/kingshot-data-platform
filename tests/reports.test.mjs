@@ -19,8 +19,8 @@ test("各レポート：canonical・Article の構造化データ・出典と注
     const html = renderReport(r.slug, { origin: "https://eagleeye-ks.com" });
     assert.match(html, new RegExp(`<link rel="canonical" href="https://eagleeye-ks\\.com/reports/${r.slug}">`));
     assert.match(html, /"@type":"Article"/);
-    assert.match(html, /キングショットの公式サイトではありません/);
-    assert.match(html, /ゲームの仕様を断定するものではありません/);
+    assert.match(html, /キングショットの非公式サービス/);
+    assert.match(html, /EagleEye の全2,650王国の集計|EagleEye が集めたゲーム内の公開データ/);
     assert.doesNotMatch(html, /勝利予想|勝つのは|有利|総力が強い|強い王国ランキング/);
     assert.ok(html.replace(/<[^>]+>/g, "").length > 1200, r.slug + "：中身のある長さ");
   }
@@ -62,7 +62,7 @@ test("2026-12-02 のレポート2本：公開日・データの注記は記事�
     const html = renderReport(slug, { origin: "https://eagleeye-ks.com" });
     assert.match(html, /2026-12-02 公開・EagleEye/);
     assert.match(html, /"datePublished":"2026-12-02"/);
-    assert.match(html, /全2,650王国の王国ページ（2026-12-02 に集計）/);
+    assert.match(html, /EagleEye の全2,650王国の集計（2026-12-02 時点）/);
     assert.match(html, /強さとそのまま比例しません/);
   }
   assert.match(renderReport("kvk-s23-matchups", { origin: "https://x" }), /2026-11-16 公開/);

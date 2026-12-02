@@ -12,7 +12,7 @@ const pct = (a, b) => Math.round(a / b * 1000) / 10 + "%";
 const nf = n => Number(n).toLocaleString("ja-JP");
 
 export const REPORT_DATE = "2026-11-16";
-const SOURCE_NOTE = `<p class="rnote">データ：EagleEye が MightPulse から集めたゲーム内の公開データ（王国の集計は ${REPORT_DATE} 時点、秘境の試練は KvK シーズン23 の組み合わせ用に 11/3〜11/7 に集めた記録と、11/16 に追加で集めた記録）。EagleEye はキングショットの公式サイトではありません。数字の読み方は EagleEye の見方で、ゲームの仕様を断定するものではありません。</p>`;
+const SOURCE_NOTE = `<p class="rnote">データ：EagleEye が集めたゲーム内の公開データ（王国の集計は ${REPORT_DATE} 時点、秘境の試練は 11/3〜11/16 ごろの記録）。EagleEye はキングショットの非公式サービスです。</p>`;
 
 // ---- 集計した数字（2026-11-16）----
 export const MYSTIC_STATS = Object.freeze([
@@ -47,7 +47,7 @@ export const GROWTH_BUCKETS = Object.freeze([
 
 // ---- 2026-12-02 に集計した数字（本番の全2,650王国ページに出ていた値：総力・この30日の動きは 12/1〜12/2 時点、上位5同盟・上位10人は各ページの見出しの日付の時点）----
 export const REPORT_DATE_2026_12 = "2026-12-02";
-const SOURCE_NOTE_2026_12 = `<p class="rnote">データ：EagleEye の全2,650王国の王国ページ（${REPORT_DATE_2026_12} に集計）。もとの数字は MightPulse から集めたゲーム内の公開データで、総力と「この30日の動き」は 2026-12-01〜12-02 時点、上位5同盟と上位10人は各王国ページの見出しに出ている取得日の時点です。EagleEye はキングショットの公式サイトではありません。数字の読み方は EagleEye の見方で、ゲームの仕様を断定するものではありません。</p>`;
+const SOURCE_NOTE_2026_12 = `<p class="rnote">データ：EagleEye の全2,650王国の集計（${REPORT_DATE_2026_12} 時点）。EagleEye はキングショットの非公式サービスです。</p>`;
 // 「この30日でいちばん伸びた項目」（王国ページの「この30日の動き」）を開設日数ごとに数えたもの。
 export const GROWTH_PARTS_2026_12 = Object.freeze([
   { label: "〜90日", n: 116, soldier: 98, research: 0, pet: 16, building: 0, other: 2, powerMed: 51.1, powerDown: 0 },

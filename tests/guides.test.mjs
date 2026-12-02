@@ -15,8 +15,8 @@ test("一覧と6本の記事が出る（canonical・パンくず・記事の構�
     assert.match(html, new RegExp(`<link rel="canonical" href="${origin}/guides/${g.slug}">`));
     assert.match(html, /"@type":"Article"/);
     assert.match(html, /"@type":"BreadcrumbList"/);
-    assert.match(html, /読み比べ、一致している内容をまとめたもの/);
-    assert.match(html, /ゲーム内のイベントの案内（ルール）で確かめてください/);
+    assert.match(html, /EagleEye 調べ（/);
+    assert.match(html, /アップデートで変わることがあります/);
     assert.doesNotMatch(html, /総戦力/);
     assert.doesNotMatch(html, /勝てます|必ず勝/, "勝敗を言い切らない");
   }
