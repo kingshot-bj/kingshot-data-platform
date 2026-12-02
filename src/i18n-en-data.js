@@ -17,9 +17,9 @@ export const DATA_EN = [
   ["騎舎", "Cavalry Camp"], ["大使館", "Embassy"], ["指揮所", "Command Center"], ["病院", "Infirmary"], ["戦争学院", "War Academy"], ["役場", "Town Center"],
   ["精製黄金", "Refined Truegold"], ["黄金微粒子", "Truegold Dust"], ["黄金", "Truegold"], ["コイン", "Coins"], ["超精錬", "Super refine"],
   // ペット
-  ["グレイウルフ・リンクス・バイソン", "Gray Wolf, Lynx, Bison"], ["チーター・ムース", "Cheetah, Moose"], ["ライオン・グリズリー", "Lion, Grizzly Bear"],
-  ["ジャイアントライノ・マイティバイソン", "Giant Rhino, Mighty Bison"], ["グレートムース・アルファブラックパンサー", "Great Moose, Alpha Black Panther"],
-  ["アイアンクラッド戦熊", "Ironclad War Bear"], ["アイアンクラッド戦象・リーガルホワイトライオン", "Ironclad War Elephant, Regal White Lion"],
+  ["グレイウルフ・オオヤマネコ・オックス", "Gray Wolf, Lynx, Bison"], ["チーター・ヘラジカ", "Cheetah, Moose"], ["ライオン・グリズリー", "Lion, Grizzly Bear"],
+  ["ジャイアントライノ・巨大蛮牛", "Giant Rhino, Mighty Bison"], ["巨大ヘラジカ・巨大黒豹", "Great Moose, Alpha Black Panther"],
+  ["巨大ウォーベアー", "Ironclad War Bear"], ["巨大戦象・巨大白獅子", "Ironclad War Elephant, Regal White Lion"],
   ["マスター（最初の3人）", "Masters (first three)"], ["マスター（4人目）", "Master (fourth)"], ["マスター（追加）", "Masters (more)"], ["ヴァローラ・パン・ローマン", "Valora, Pan, Roman"], ["カシア", "Cassia"], ["グィネヴィア・ウィルソン", "Guinevere, Wilson"], ["アエナ・イスノール", "Aena, Isnor"],
   // よく出る語
   ["総力", "Power"], ["英雄", "Heroes"], ["王国", "Kingdom"], ["互角", "Even"], ["なし", "None"], ["目標", "Target"], ["合計", "Total"], ["研究", "Research"],

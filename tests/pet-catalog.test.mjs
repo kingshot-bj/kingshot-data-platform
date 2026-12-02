@@ -9,7 +9,7 @@ test("ペットカタログ：14匹・世代ごとの最大レベル・解放日
   assert.deepEqual([...new Set(PETS.map(p => p.gen))], [1, 2, 3, 4, 5, 6, 7]);
   const maxByGen = Object.fromEntries(PETS.map(p => [p.name, p.maxLevel]));
   assert.equal(maxByGen["グレイウルフ"], 50);
-  assert.equal(maxByGen["リンクス"], 60);
+  assert.equal(maxByGen["オオヤマネコ"], 60);
   assert.equal(maxByGen["ライオン"], 80);
   assert.ok(PETS.filter(p => p.gen >= 4).every(p => p.maxLevel === 100 && p.maxSkill === 10 && p.duration === "2時間" && p.cooldown === 20));
   assert.deepEqual(petGeneration(1), { from: 55, to: 55 });
@@ -22,7 +22,7 @@ test("ペットカタログの画面：canonical・構造化データ・出典�
   assert.match(html, /"@type":"Article"/);
   assert.match(html, /EagleEye 調べ（2026-12-02 時点）/);
   assert.doesNotMatch(html, /kingshotmastery|攻略サイト|読み比べ/);
-  assert.match(html, /ライオンはムースが Lv15、マイティバイソンはジャイアントライノが Lv30/);
+  assert.match(html, /ライオンはヘラジカが Lv15、巨大蛮牛はジャイアントライノが Lv30/);
   for (const p of PETS) assert.ok(html.includes(p.name), p.name);
   assert.doesNotMatch(html, /とする解説|意見が分かれ|と考えられます|攻略サイトによって/);
   assert.doesNotMatch(html, /確かめてください/);
@@ -33,4 +33,20 @@ test("ルート・サイトマップ・ホームのツール", () => {
   assert.match(index, /url\.pathname === "\/pet-catalog"\) return await servePublicCached/);
   assert.match(renderSitemapXml("https://x", [1]), /<loc>https:\/\/x\/pet-catalog<\/loc>/);
   assert.match(readFileSync(new URL("../src/home-visitor.js", import.meta.url), "utf8"), /"\/pet-catalog", "🐾", "ペットカタログ"/);
+});
+
+test("ペットカタログ：ゲーム内の名前・画像（無いペットは足跡の印）・画像の権利の注記", async () => {
+  const { existsSync } = await import("node:fs");
+  const names = PETS.map(p => p.name);
+  for (const n of ["オオヤマネコ", "オックス", "ヘラジカ", "巨大蛮牛", "巨大ヘラジカ", "巨大黒豹", "巨大白獅子", "巨大戦象", "巨大ウォーベアー"]) assert.ok(names.includes(n), n);
+  const html = renderPetCatalogPage({ origin: "https://eagleeye-ks.com" });
+  assert.doesNotMatch(html, /リンクス|マイティバイソン|グレートムース|アイアンクラッド|リーガル|アルファブラック/);
+  const withIcon = PETS.filter(p => p.icon);
+  assert.equal(withIcon.length, 11);
+  for (const p of withIcon) {
+    assert.ok(existsSync(new URL("../public" + p.icon, import.meta.url)), p.icon);
+    assert.ok(html.includes(`<img class="pc-pic" src="${p.icon}" alt="${p.name}"`), p.name);
+  }
+  assert.equal((html.match(/pc-pic pc-none/g) || []).length, 3, "第6・7世代はまだ画像なし");
+  assert.match(html, /権利は Century Games に帰属/);
 });
