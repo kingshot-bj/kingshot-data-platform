@@ -42,12 +42,12 @@ test("ペットカタログ：ゲーム内の名前・画像（無いペット�
   const html = renderPetCatalogPage({ origin: "https://eagleeye-ks.com" });
   assert.doesNotMatch(html, /リンクス|マイティバイソン|グレートムース|アイアンクラッド|リーガル|アルファブラック/);
   const withIcon = PETS.filter(p => p.icon);
-  assert.equal(withIcon.length, 11);
+  assert.equal(withIcon.length, 13);
   for (const p of withIcon) {
     assert.ok(existsSync(new URL("../public" + p.icon, import.meta.url)), p.icon);
     assert.ok(html.includes(`hero-avatar-image" src="${p.icon}" alt="${p.name}"`), p.name);
   }
-  assert.equal((html.match(/pet-avatar-none" aria-hidden/g) || []).length, 6, "第6・7世代はまだ画像なし（一覧と詳細で 2 回ずつ）");
+  assert.equal((html.match(/pet-avatar-none" aria-hidden/g) || []).length, 2, "第7世代（巨大ウォーベアー）はまだ画像なし（一覧と詳細で 1 回ずつ）");
   assert.match(html, /権利は Century Games に帰属/);
 });
 

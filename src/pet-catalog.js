@@ -5,8 +5,8 @@
 //     巨大白獅子・巨大戦象は kingshotguide.org だけ「Passive」だが、同じページで「2時間」の効果と書いているので kingshot.net の20時間を使う。
 //   - 役場18・開設55日、ライオンにヘラジカ Lv15、巨大蛮牛にジャイアントライノ Lv30：kingshotmastery.com・kingshot.net で一致
 // ・解放の日数は王国タイムライン（kingdom-timeline.js）の幅をそのまま使う（3サイトの幅に合わせてある）。
-// ・ペットの日本語名はゲーム内の表記（2026-12-02）。第1〜5世代は主人のゲーム画面と altema で一致。第6・7世代（巨大白獅子・巨大戦象・
-//   巨大ウォーベアー）は主人のサーバーにまだ出ていないので altema の表記（jarvis-core#134）。ゲーム内のスキル名（日本語）はまだ出さない。
+// ・ペットの日本語名はゲーム内の表記（2026-12-02）。第1〜6世代は主人のゲーム画面と altema で一致。第7世代（巨大ウォーベアー）は
+//   主人のサーバーにまだ出ていないので altema の表記（jarvis-core#134）。ゲーム内のスキル名（日本語）はまだ出さない。
 // ・ペットの画像は、主人のゲーム画面のスクリーンショットから切り出したもの（public/assets/eagleeye/pets/）。無いペットは足跡の印を出す。
 import { CATALOG_CSS } from "./hero-catalog-page.js";
 import { KINGDOM_TIMELINE } from "./kingdom-timeline.js";
@@ -17,7 +17,7 @@ export const PET_CATALOG_DATE = "2026-12-02";
 
 // [世代, 日本語名, 英語名, 最大レベル, スキルの効果（最大）, 持続, クールタイム（時間）]
 // 画像があるペット（ファイル名は英語名を小文字・ハイフンにしたもの）
-export const PET_ICONS = Object.freeze(new Set(["gray-wolf", "lynx", "bison", "cheetah", "moose", "lion", "grizzly-bear", "giant-rhino", "mighty-bison", "great-moose", "alpha-black-panther"]));
+export const PET_ICONS = Object.freeze(new Set(["gray-wolf", "lynx", "bison", "cheetah", "moose", "lion", "grizzly-bear", "giant-rhino", "mighty-bison", "great-moose", "alpha-black-panther", "regal-white-lion", "ironclad-war-elephant"]));
 const slugOf = en => en.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 export const PETS = Object.freeze([
   [1, "グレイウルフ", "Gray Wolf", 50, "建設速度が15%上がる", "", 23],
@@ -42,10 +42,10 @@ export function petGeneration(gen) {
 }
 const dayText = g => !g ? "" : g.from === g.to ? `${g.from}日` : `${g.from}〜${g.to}日`;
 
-// ゲーム内で見えるレア度（主人のゲーム画面 2026-12-02。グレイウルフには印が無い。第6・7世代はまだ見ていないので出さない）
+// ゲーム内で見えるレア度（主人のゲーム画面 2026-12-02。グレイウルフには印が無い。第7世代はまだ見ていないので出さない）
 // 一覧のカードに出す短い一言（長い説明は開いた詳細に出す。2026-12-02 実機で名前が細切れに折り返した）
 const SHORT = Object.freeze({ "Gray Wolf": "建設速度 +15%", "Lynx": "領主体力 +60", "Bison": "採集をすぐ完了", "Cheetah": "エサを500見つける", "Moose": "敵の HP −5%", "Lion": "アイテムを1つ見つける", "Grizzly Bear": "行軍速度 +30%", "Giant Rhino": "攻撃力 +10%", "Mighty Bison": "兵数の上限 +15,000", "Great Moose": "集結の兵数 +150,000", "Alpha Black Panther": "殺傷力 +10%", "Regal White Lion": "防御力 +10%", "Ironclad War Elephant": "HP +10%", "Ironclad War Bear": "敵の防御力 −10%" });
-const RARITY = Object.freeze({ "Lynx": "N", "Bison": "N", "Cheetah": "R", "Moose": "R", "Lion": "SR", "Grizzly Bear": "SR", "Giant Rhino": "SSR", "Mighty Bison": "SSR", "Great Moose": "SSR", "Alpha Black Panther": "SSR" });
+const RARITY = Object.freeze({ "Lynx": "N", "Bison": "N", "Cheetah": "R", "Moose": "R", "Lion": "SR", "Grizzly Bear": "SR", "Giant Rhino": "SSR", "Mighty Bison": "SSR", "Great Moose": "SSR", "Alpha Black Panther": "SSR", "Regal White Lion": "SSR", "Ironclad War Elephant": "SSR" });
 
 // 英雄カタログと同じ形（2026-12-02 主人「英雄カタログと形式を統一しようぜ」）：見出し・検索・世代ごとの区切り・開くと詳細が出るカード。
 const PET_CSS = `.pet-rarity{display:inline-flex;align-items:center;padding:1px 6px;border:1px solid var(--border);border-radius:999px;background:rgba(240,199,94,.1);color:var(--gold);font-size:10px;font-weight:900;line-height:1.3}
