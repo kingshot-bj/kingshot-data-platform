@@ -43,13 +43,18 @@ export function petGeneration(gen) {
 const dayText = g => !g ? "" : g.from === g.to ? `${g.from}日` : `${g.from}〜${g.to}日`;
 
 // ゲーム内で見えるレア度（主人のゲーム画面 2026-12-02。グレイウルフには印が無い。第6・7世代はまだ見ていないので出さない）
+// 一覧のカードに出す短い一言（長い説明は開いた詳細に出す。2026-12-02 実機で名前が細切れに折り返した）
+const SHORT = Object.freeze({ "Gray Wolf": "建設速度 +15%", "Lynx": "領主体力 +60", "Bison": "採集をすぐ完了", "Cheetah": "エサを500見つける", "Moose": "敵の HP −5%", "Lion": "アイテムを1つ見つける", "Grizzly Bear": "行軍速度 +30%", "Giant Rhino": "攻撃力 +10%", "Mighty Bison": "兵数の上限 +15,000", "Great Moose": "集結の兵数 +150,000", "Alpha Black Panther": "殺傷力 +10%", "Regal White Lion": "防御力 +10%", "Ironclad War Elephant": "HP +10%", "Ironclad War Bear": "敵の防御力 −10%" });
 const RARITY = Object.freeze({ "Lynx": "N", "Bison": "N", "Cheetah": "R", "Moose": "R", "Lion": "SR", "Grizzly Bear": "SR", "Giant Rhino": "SSR", "Mighty Bison": "SSR", "Great Moose": "SSR", "Alpha Black Panther": "SSR" });
 
 // 英雄カタログと同じ形（2026-12-02 主人「英雄カタログと形式を統一しようぜ」）：見出し・検索・世代ごとの区切り・開くと詳細が出るカード。
 const PET_CSS = `.pet-rarity{display:inline-flex;align-items:center;padding:1px 6px;border:1px solid var(--border);border-radius:999px;background:rgba(240,199,94,.1);color:var(--gold);font-size:10px;font-weight:900;line-height:1.3}
 .pet-rarity.r-N{color:#86efac;background:rgba(134,239,172,.08)}.pet-rarity.r-R{color:#7dd3fc;background:rgba(125,211,252,.08)}.pet-rarity.r-SR{color:#d8b4fe;background:rgba(216,180,254,.1)}
 .pet-avatar-none{font-size:20px;opacity:.55}.guide{margin-top:22px;padding:18px 16px;border:1px solid var(--border);border-radius:18px;background:var(--panel)}.guide h2{font-size:16px;margin:18px 0 8px}.guide h2:first-child{margin-top:0}
-.guide p,.guide li{font-size:13.5px;line-height:1.85;color:#c3d2e2}.guide b{color:var(--text)}.guide ul{padding-left:20px;margin:6px 0}.guide table{width:100%;border-collapse:collapse;font-size:12.5px}.guide th,.guide td{padding:7px 6px;border-bottom:1px solid var(--border);text-align:left}.guide th{white-space:nowrap}.guide .tbl{overflow-x:auto}`;
+.guide p,.guide li{font-size:13.5px;line-height:1.85;color:#c3d2e2}.guide b{color:var(--text)}.guide ul{padding-left:20px;margin:6px 0}.guide table{width:100%;border-collapse:collapse;font-size:12.5px}.guide th,.guide td{padding:7px 6px;border-bottom:1px solid var(--border);text-align:left}.guide th{white-space:nowrap}.guide .tbl{overflow-x:auto}
+.pet-list .hero-card-copy strong{word-break:keep-all;overflow-wrap:anywhere}
+@media(max-width:559px){.pet-list{grid-template-columns:1fr}.pet-list .hero-card summary{min-height:68px}}
+@media(min-width:560px) and (max-width:699px){.pet-list .hero-open{font-size:0}.pet-list .hero-open b{font-size:15px;margin:0}}`;
 
 function avatar(p, large = false) {
   const cls = "hero-avatar" + (large ? " hero-avatar-large" : "");
@@ -68,7 +73,7 @@ function petItem(p) {
     + `<p>レベルを上げると部隊の攻撃力・防御力が上がります。10レベルごとの段階でスキルのレベルが1上がります。</p></article>`;
   const detail = `<div class="hero-detail-head">${avatar(p, true)}<div><p class="eyebrow">ペット</p><h2>${esc(p.name)}</h2><p class="hero-source">${esc(p.en)}</p></div></div>`
     + `<section class="skill-group"><div class="group-heading"><h3>スキルと育成</h3><span>PET</span></div><div class="skill-grid">${skill}${stats}</div></section>`;
-  return `<div class="hero-item" data-gen="g${p.gen}" data-hero="${esc((p.name + " " + p.en).toLowerCase())}"><details class="hero-card"><summary>${avatar(p)}<span class="hero-card-copy"><span class="hero-card-title"><strong>${esc(p.name)}</strong>${rarity}</span><small>${esc(p.effect)}</small></span><span class="hero-open">詳細 <b>＋</b></span></summary><div class="hero-detail">${detail}</div></details></div>`;
+  return `<div class="hero-item" data-gen="g${p.gen}" data-hero="${esc((p.name + " " + p.en).toLowerCase())}"><details class="hero-card"><summary>${avatar(p)}<span class="hero-card-copy"><span class="hero-card-title"><strong>${esc(p.name)}</strong>${rarity}</span><small>${esc(SHORT[p.en] || p.effect)}</small></span><span class="hero-open">詳細 <b>＋</b></span></summary><div class="hero-detail">${detail}</div></details></div>`;
 }
 
 export function renderPetCatalogPage({ origin = "" } = {}) {
@@ -115,7 +120,7 @@ export function renderPetCatalogPage({ origin = "" } = {}) {
     + `<div class="stats"><div class="stat"><b>${PETS.length}</b><span>収録ペット</span></div><div class="stat"><b>${gens.length}</b><span>世代</span></div><div class="stat"><b>55日</b><span>ペットの解放</span></div></div></header>`
     + `<div class="search-wrap"><input class="search" id="hero-search" type="search" placeholder="ペット名で検索…" aria-label="ペット名で検索" autocomplete="off"></div>`
     + `<div class="tool-links"><a class="shard-link" href="/kingdom-timeline">📅 ペットが来る時期（王国タイムライン） →</a><a class="shard-link" href="/master-catalog">🎓 マスターカタログ →</a></div>`
-    + `<div class="section-top"><h2>世代別のペット一覧</h2><span id="result-count">${PETS.length} 匹</span></div><section class="hero-list" id="hero-list">${listHtml}</section><div class="empty" id="empty">一致するペットが見つかりません。</div>`
+    + `<div class="section-top"><h2>世代別のペット一覧</h2><span id="result-count">${PETS.length} 匹</span></div><section class="hero-list pet-list" id="hero-list">${listHtml}</section><div class="empty" id="empty">一致するペットが見つかりません。</div>`
     + guide
     + `<p class="footer-note">EagleEye 調べ（${PET_CATALOG_DATE} 時点）。スキルの数値はアップデートで変わることがあります。EagleEye はキングショットの非公式サービスです。ペットの画像はゲーム画面から切り出したもので、権利は Century Games に帰属します。</p></main>`
     + `<script>(function(){const input=document.getElementById("hero-search"),cards=[...document.querySelectorAll(".hero-item")],count=document.getElementById("result-count"),empty=document.getElementById("empty");input.addEventListener("input",function(){const q=this.value.trim().toLocaleLowerCase("ja");let n=0;cards.forEach(card=>{const match=!q||card.dataset.hero.includes(q)||card.textContent.toLocaleLowerCase("ja").includes(q);card.classList.toggle("hidden",!match);if(match)n++;});document.querySelectorAll(".gen-head").forEach(h=>{h.classList.toggle("hidden",!cards.some(c=>c.dataset.gen===h.dataset.genHead&&!c.classList.contains("hidden")));});count.textContent=n+" 匹";empty.style.display=n?"none":"block";});const dets=cards.map(c=>c.querySelector("details"));dets.forEach((d,i)=>d.addEventListener("toggle",()=>{cards[i].classList.toggle("is-open",d.open);if(d.open)dets.forEach((o,j)=>{if(j!==i&&o.open){o.open=false;cards[j].classList.remove("is-open");}});}));})();</script></body></html>`;
