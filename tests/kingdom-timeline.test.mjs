@@ -38,7 +38,7 @@ test("growth summary records age_days; public page shows the timeline", () => {
 
 test("マスターは10人が4回に分けて来る（カシアは最初の3人に入らない）・ペットの解放日は出典の幅", () => {
   const masters = KINGDOM_TIMELINE.filter(m => m.category === "master");
-  assert.deepEqual(masters.map(m => [m.from, m.detail]), [[95, "ヴァローラ・パン・ローマン"], [155, "カシア"], [197, "新しいマスター2人"], [281, "新しいマスター2人"]]);
+  assert.deepEqual(masters.map(m => [m.from, m.detail]), [[95, "ヴァローラ・パン・ローマン"], [155, "カシア"], [197, "グィネヴィア・ウィルソン"], [281, "アエナ・イスノール"]]);
   assert.ok(!KINGDOM_TIMELINE.some(m => m.category === "hero" && /マスター/.test(m.title)), "マスターを英雄に入れない");
   const pet = gen => KINGDOM_TIMELINE.find(m => m.category === "pet" && m.title === `第${gen}世代ペット`);
   assert.deepEqual([pet(2).from, pet(2).to], [72, 80]);
