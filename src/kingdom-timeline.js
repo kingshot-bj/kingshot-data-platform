@@ -15,7 +15,7 @@ export const KINGDOM_TIMELINE_SOURCE = "コミュニティ資料「Kingdom Journ
 export const KINGDOM_TIMELINE = Object.freeze([
   [0, 0, "hero", "第1世代 SSR英雄", "アマデウス・ヘルガ・ジェベル・サロ（ほか SR・R 英雄）"],
   [40, 50, "hero", "第2世代 SSR英雄", "ゾーイ・ヒルデ・マーリン"],
-  [55, 60, "pet", "第1世代ペット", "グレイウルフ・リンクス・バイソン"],
+  [55, 55, "pet", "第1世代ペット", "グレイウルフ・リンクス・バイソン"],
   [70, 70, "truegold", "黄金解放（G1〜3）", "黄金の時代"],
   [70, 80, "event", "王国の力（Kingdom of Power）", "参加資格の目安"],
   [72, 80, "pet", "第2世代ペット", "チーター・ムース"],
