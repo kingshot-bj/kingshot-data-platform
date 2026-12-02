@@ -8,6 +8,7 @@ const data = {
   players: [{ rank: 1, nick_name: "<script>x</script>", score: 9876543210, abbr: "TNC" }],
   alliances: [{ rank: 1, abbr: "TNC", name: "にゃっぷ", score: 13600000000 }],
   matchup: { season: 23, opponent: 1530 },
+  age: 325,
   score: null,
   growth: { latest: { power: 123456789012, power_rank: 10, power_gain_7d: 2000000000, player_count: 900 }, latestAt: 1793577600, comparisons: [{ label: "7日前", snapshot: { power: 120000000000, power_rank: 12 } }] }
 };
@@ -124,4 +125,33 @@ test("SEO：王国ページの見出しに「キングショット」、タイ�
   assert.match(tl, /"name":"王国タイムライン","item":"https:\/\/eagleeye-ks\.com\/kingdom-timeline"/);
   const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(index, /<a href="\/kingdom-timeline"><h3 class="ee-h"><b>王国タイムライン<\/b>/);
+});
+
+test("薄い王国ページ（開設60日未満・秘境の試練なし）は noindex・広告タグなし。サイトマップからも外す", async () => {
+  const { isThinKingdom, loadIndexableKingdomIds, THIN_KINGDOM_MIN_AGE } = await import("../src/public-pages.js");
+  const { injectAdsense } = await import("../src/adsense.js");
+  assert.equal(THIN_KINGDOM_MIN_AGE, 60);
+  assert.equal(isThinKingdom({ age: null }), true);
+  assert.equal(isThinKingdom({ age: 59 }), true);
+  assert.equal(isThinKingdom({ age: 60 }), false);
+  assert.equal(isThinKingdom({ age: 10, hasMystic: true }), false);
+  const young = renderPublicKingdomPage(2640, { ...data, age: 5, mystic: null }, { origin: "https://eagleeye-ks.com" });
+  assert.match(young, /<meta name="robots" content="noindex">/);
+  assert.doesNotMatch(young, /rel="canonical"/);
+  assert.equal(injectAdsense(young, "pub-1234567890123456"), young, "noindex のページに広告タグを入れない");
+  const youngWithMystic = renderPublicKingdomPage(2580, { ...data, age: 37, mystic: { stages: [{ key: "coliseum" }] } }, { origin: "https://eagleeye-ks.com" });
+  assert.match(youngWithMystic, /rel="canonical"/);
+  assert.match(renderPublicKingdomPage(1524, data, { origin: "https://eagleeye-ks.com" }), /rel="canonical"/);
+
+  // サイトマップ用：カタログ・全王国の集計・秘境の試練から（集計が読めないときは全部）
+  const fakeDb = (statsRows, mysticRows) => ({ prepare: sql => ({
+    bind: () => ({ all: async () => ({ results: [] }), first: async () => null }),
+    all: async () => sql.includes("kingdom_catalog") ? { results: [{ kid: 1 }, { kid: 2 }, { kid: 3 }] }
+      : sql.includes("kingdom_stats_current") ? (statsRows ? { results: statsRows } : Promise.reject(new Error("x")))
+      : sql.includes("kvk_mystic_summary") ? { results: mysticRows } : { results: [] }
+  }) });
+  const ids = await loadIndexableKingdomIds(fakeDb([{ kid: 1, age_days: 300 }, { kid: 2, age_days: 10 }, { kid: 3, age_days: 20 }], [{ kid: 3, season: 24, boards_json: JSON.stringify({ coliseum: { best: 100 } }), fetched_at: 1 }]));
+  assert.deepEqual(ids, [1, 3], "開設10日・秘境なしの王国2だけ外す");
+  const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(index, /renderSitemapXml\(publicOrigin\(request, env\), await loadIndexableKingdomIds\(env\.DB\)/);
 });
