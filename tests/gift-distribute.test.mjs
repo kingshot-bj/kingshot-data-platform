@@ -10,7 +10,8 @@ function d1() {
   const raw = new DatabaseSync(":memory:");
   raw.exec("CREATE TABLE players (governor_id TEXT PRIMARY KEY, kid INTEGER)");
   raw.exec("CREATE TABLE user_player_links (link_id TEXT PRIMARY KEY, user_id TEXT, governor_id TEXT, kingdom_id INTEGER, account_type TEXT, status TEXT, created_at INTEGER)");
-  for (const f of ["0075_gift_codes.sql", "0076_gift_redemptions.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  raw.exec("CREATE TABLE users (user_id TEXT PRIMARY KEY, role TEXT, status TEXT)");
+  for (const f of ["0075_gift_codes.sql", "0076_gift_redemptions.sql", "0077_gift_alliance_targets.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   const prepare = sql => { let a = []; const st = {
     bind: (...x) => { a = x; return st; },
     all: async () => ({ results: raw.prepare(sql).all(...a) }),
@@ -23,7 +24,13 @@ const T0 = 1796400000;
 function seed(db, n = 5) {
   for (let i = 1; i <= n; i++) {
     db.raw.prepare("INSERT INTO user_player_links VALUES (?, ?, ?, 1524, 'MAIN', 'ACTIVE', ?)").run("l" + i, "u" + i, String(222000000 + i), i);
+    db.raw.prepare("INSERT INTO users VALUES (?, ?, 'ACTIVE')").run("u" + i, ["ADVANCED", "VIP", "ADMIN", "OWNER", "ADVANCED"][(i - 1) % 5]);
   }
+  // BASIC の会員と、止められた会員には配らない
+  db.raw.prepare("INSERT INTO user_player_links VALUES ('lb', 'ub', '777', 1524, 'MAIN', 'ACTIVE', 100)").run();
+  db.raw.prepare("INSERT INTO users VALUES ('ub', 'BASIC', 'ACTIVE')").run();
+  db.raw.prepare("INSERT INTO user_player_links VALUES ('ld', 'ud', '778', 1524, 'MAIN', 'ACTIVE', 101)").run();
+  db.raw.prepare("INSERT INTO users VALUES ('ud', 'ADVANCED', 'DISABLED')").run();
   db.raw.prepare("INSERT INTO players VALUES (?, 1530)").run(String(222000002)); // 移籍した人：最新の王国を使う
   db.raw.prepare("INSERT INTO user_player_links VALUES ('lx', 'ux', '999', 1524, 'MAIN', 'DISABLED', 0)").run();
 }
@@ -62,7 +69,7 @@ test("スイッチがオフなら何もしない。オン・オフは保存さ�
   await setAutoRedeem(db, false, T0); assert.equal(await isAutoRedeemOn(db), false);
 });
 
-test("配る相手：登録者（ACTIVE）全員・最新の王国・終わった人は除く", async () => {
+test("配る相手：ADVANCED 以上の登録者（BASIC・止められた会員は除く）・最新の王国・終わった人は除く", async () => {
   const db = d1(); seed(db); addCode(db, "ABC123");
   db.raw.prepare("INSERT INTO gift_redemptions (code, governor_id, kingdom_id, status, attempts, updated_at) VALUES ('ABC123', '222000003', 1524, 'SUCCESS', 1, 1)").run();
   db.raw.prepare("INSERT INTO gift_redemptions (code, governor_id, kingdom_id, status, attempts, updated_at) VALUES ('ABC123', '222000004', 1524, 'BUSY', 1, 1)").run();
@@ -133,4 +140,36 @@ test("つなぎ：cron で裏で動かす・管理の API（オン・オフ）",
   const api = index.slice(index.indexOf('if (url.pathname === "/api/admin/gift-codes")'));
   assert.ok(api.indexOf("requireAdmin") < api.indexOf('payload.action === "auto-on"'));
   assert.match(api, /GIFT_AUTO_REDEEM_/);
+});
+
+test("同盟ごとの配布：登録した同盟のメンバー全員（EagleEye を使っていない人も）。登録者と重なる人は1回だけ", async () => {
+  const db = d1(); seed(db, 2); addCode(db, "ABC123", "ACTIVE"); await setAutoRedeem(db, true, T0);
+  const { setAllianceTarget, listAllianceTargets } = await import("../src/gift-distribute.js");
+  assert.equal((await setAllianceTarget(db, { kid: "1524", alliance: "Pen", enabled: true, userId: "owner" }, T0)).ok, true);
+  assert.equal((await setAllianceTarget(db, { kid: "x", alliance: "Pen", enabled: true })).error, "INVALID_INPUT");
+  assert.deepEqual((await listAllianceTargets(db)).map(a => [a.kid, a.alliance]), [[1524, "Pen"]]);
+  const loadRoster = async (env, kid, tag) => ({ ids: kid === 1524 && tag === "Pen" ? ["222000001", "300000001", "300000002"] : [] });
+  const log = [];
+  const r = await runGiftDistribution({ DB: db }, { ...fast, options: { minIntervalMs: 0, loadRoster }, launch: fakeLaunch(() => ({ code: 0, msg: "SUCCESS" }), log) });
+  assert.deepEqual(log.map(x => x[0]).sort(), ["222000001", "222000002", "300000001", "300000002"], "登録者2人＋同盟の未登録2人（222000001 は1回だけ）");
+  assert.equal(r.processed, 4);
+  assert.equal(db.raw.prepare("SELECT requested_by FROM gift_redemptions WHERE governor_id = '300000001'").get().requested_by, "alliance:1524:Pen");
+  // 外したら配らない
+  await setAllianceTarget(db, { kid: 1524, alliance: "Pen", enabled: false });
+  addCode(db, "NEW456", "ACTIVE");
+  const log2 = [];
+  await runGiftDistribution({ DB: db }, { ...fast, options: { minIntervalMs: 0, loadRoster }, launch: fakeLaunch(() => ({ code: 0, msg: "SUCCESS" }), log2) });
+  assert.deepEqual(log2.map(x => x[0]).sort(), ["222000001", "222000002"]);
+});
+
+test("同盟の追加・削除はオーナーだけ（API）。管理画面はオーナー以外には追加の欄を出さない", () => {
+  const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const api = index.slice(index.indexOf('if (url.pathname === "/api/admin/gift-codes")'));
+  const block = api.slice(api.indexOf('payload.action === "alliance-add"'));
+  assert.ok(block.indexOf('guard.auth.role !== "OWNER"') < block.indexOf("setAllianceTarget("));
+  const owner = renderAdminGiftCodesPage([], { on: false, byCode: {} }, { isOwner: true, alliances: [{ kid: 1524, alliance: "Pen", enabled: 1 }] });
+  assert.match(owner, /id="aadd"/); assert.match(owner, /data-al="remove"/);
+  const admin = renderAdminGiftCodesPage([], { on: false, byCode: {} }, { isOwner: false, alliances: [{ kid: 1524, alliance: "Pen", enabled: 1 }] });
+  assert.doesNotMatch(admin, /id="aadd"|data-al="remove"/);
+  for (const m of owner.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
 });

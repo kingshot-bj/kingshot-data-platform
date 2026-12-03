@@ -1,10 +1,13 @@
 // ギフトコードの自動配布（Issue #451 の3つ目・2026-12-03）。
-// ・領主IDを登録している人（user_player_links の ACTIVE・MAIN も SUB も）全員に、使えるコードを公式の交換センターで交換する。
-//   主人の決定：登録者には無条件で配布する（本人の申し込みは不要）。
+// ・領主IDを登録している ADVANCED 以上の会員（user_player_links の ACTIVE・MAIN も SUB も）に、使えるコードを公式の交換センターで交換する。
+//   主人の決定（2026-12-03）：ADVANCED 以上には無条件で配布する（本人の申し込みは不要）。BASIC には今は配らない。
+// ・同盟ごとの配布：オーナーが登録した同盟（gift_alliance_targets）のメンバー表にいる全員にも配る（EagleEye を使っていない人も）。
+//   主人の決定（2026-12-03）：今はオーナーだけが使える機能。
 // ・管理画面のスイッチがオンのときだけ動く（最初はオフ。主人が「試しに交換」で確かめてからオンにする）。
 // ・5分ごとの cron で、1回あたり時間の上限（budgetMs）まで。終わらなかった分は次の回に続ける。同時に2つ動かない（ロック）。
 // ・まだ本物と確かめていない候補のコードは、まず1人だけで試す。「存在しない」「期限切れ」ならそこで止める。
 // ・同じコード・同じIDは1回だけ。成功・交換済み・ID誤り・コードが使えないは終わり。混雑・時間切れは3回まで。
+import { loadAllianceRosterIds } from "./kingdom-portal.js";
 import { runRedeemBatch, recordRedemption, updateCodeStatusFromResult, openGiftPage, launchGiftBrowser, DEFAULT_REDEEM_OPTIONS } from "./gift-redeem.js";
 
 const STATE = "gift_code_feed_state";
@@ -28,14 +31,43 @@ async function releaseLock(db, now) {
   await db.prepare(`UPDATE ${STATE} SET cursor = 'free', updated_at = ? WHERE source = 'distribution_lock'`).bind(now).run();
 }
 
-// 配る相手：登録者のうち、このコードがまだ終わっていない人。王国は EagleEye の最新（players.kid）を優先。
+// 配る相手：ADVANCED 以上の登録者のうち、このコードがまだ終わっていない人。王国は EagleEye の最新（players.kid）を優先。
 export async function loadDistributionTargets(db, code, limit, maxAttempts = DISTRIBUTION_DEFAULTS.maxAttempts) {
   const { results = [] } = await db.prepare(
-    "SELECT l.governor_id AS fid, COALESCE(p.kid, l.kingdom_id) AS kid FROM user_player_links l LEFT JOIN players p ON p.governor_id = l.governor_id " +
-    "WHERE l.status = 'ACTIVE' AND COALESCE(p.kid, l.kingdom_id) IS NOT NULL AND NOT EXISTS (SELECT 1 FROM gift_redemptions r WHERE r.code = ? AND r.governor_id = l.governor_id " +
+    "SELECT l.governor_id AS fid, COALESCE(p.kid, l.kingdom_id) AS kid FROM user_player_links l JOIN users u ON u.user_id = l.user_id LEFT JOIN players p ON p.governor_id = l.governor_id " +
+    "WHERE l.status = 'ACTIVE' AND u.status = 'ACTIVE' AND u.role IN ('ADVANCED', 'VIP', 'ADMIN', 'OWNER') AND COALESCE(p.kid, l.kingdom_id) IS NOT NULL AND NOT EXISTS (SELECT 1 FROM gift_redemptions r WHERE r.code = ? AND r.governor_id = l.governor_id " +
     "AND (r.status NOT IN ('BUSY', 'TIMEOUT', 'PENDING', 'UNKNOWN') OR r.attempts >= ?)) GROUP BY l.governor_id ORDER BY MIN(l.created_at) LIMIT ?"
   ).bind(code, maxAttempts, limit).all();
   return results.map(r => ({ fid: String(r.fid), kid: String(r.kid), code, requestedBy: "self" }));
+}
+
+// ---- 同盟ごとの配布（オーナーだけ）----
+export async function listAllianceTargets(db) {
+  const { results = [] } = await db.prepare("SELECT kid, alliance, enabled, updated_at FROM gift_alliance_targets ORDER BY kid, alliance").all().catch(() => ({ results: [] }));
+  return results;
+}
+export async function setAllianceTarget(db, { kid, alliance, enabled, userId }, now = Math.floor(Date.now() / 1000)) {
+  const k = Number(kid), a = String(alliance || "").trim();
+  if (!Number.isInteger(k) || k < 1 || k > 99999 || !/^[A-Za-z0-9]{1,8}$|^\d{1,20}$/.test(a)) return { ok: false, status: 400, error: "INVALID_INPUT" };
+  if (enabled) await db.prepare("INSERT INTO gift_alliance_targets (kid, alliance, enabled, added_by_user_id, updated_at) VALUES (?, ?, 1, ?, ?) ON CONFLICT(kid, alliance) DO UPDATE SET enabled = 1, added_by_user_id = excluded.added_by_user_id, updated_at = excluded.updated_at").bind(k, a, String(userId || ""), now).run();
+  else await db.prepare("DELETE FROM gift_alliance_targets WHERE kid = ? AND alliance = ?").bind(k, a).run();
+  return { ok: true, kid: k, alliance: a };
+}
+
+// 同盟のメンバー（保存済みのメンバー表）のうち、このコードがまだ終わっていない人。
+export async function loadAllianceDistributionTargets(env, code, limit, { loadRoster = loadAllianceRosterIds, maxAttempts = DISTRIBUTION_DEFAULTS.maxAttempts } = {}) {
+  const out = [];
+  for (const t of await listAllianceTargets(env.DB)) {
+    if (!t.enabled || out.length >= limit) continue;
+    const { ids = [] } = await loadRoster(env, t.kid, t.alliance).catch(() => ({ ids: [] }));
+    for (let i = 0; i < ids.length && out.length < limit; i += 90) {
+      const chunk = ids.slice(i, i + 90).map(String);
+      const { results = [] } = await env.DB.prepare(`SELECT governor_id FROM gift_redemptions WHERE code = ? AND governor_id IN (${chunk.map(() => "?").join(",")}) AND (status NOT IN ('BUSY', 'TIMEOUT', 'PENDING', 'UNKNOWN') OR attempts >= ?)`).bind(code, ...chunk, maxAttempts).all();
+      const done = new Set(results.map(r => String(r.governor_id)));
+      for (const fid of chunk) if (!done.has(fid) && out.length < limit) out.push({ fid, kid: String(t.kid), code, requestedBy: `alliance:${t.kid}:${t.alliance}` });
+    }
+  }
+  return out;
 }
 
 async function liveCodes(db, now) {
@@ -60,7 +92,10 @@ export async function runGiftDistribution(env, { now = () => Date.now(), launch 
   try {
     for (const { code, status } of codes) {
       if (now() - started > budgetMs || summary.processed >= maxPerRun) break;
-      let targets = await loadDistributionTargets(db, code, maxPerRun - summary.processed);
+      const self = await loadDistributionTargets(db, code, maxPerRun - summary.processed);
+      const seen = new Set(self.map(t => t.fid));
+      const fromAlliances = (await loadAllianceDistributionTargets(env, code, maxPerRun - summary.processed - self.length, options.loadRoster ? { loadRoster: options.loadRoster } : {})).filter(t => !seen.has(t.fid) && seen.add(t.fid));
+      let targets = [...self, ...fromAlliances];
       if (!targets.length) continue;
       browser = browser || await launch(env);
       const counts = summary.codes[code] = {};
