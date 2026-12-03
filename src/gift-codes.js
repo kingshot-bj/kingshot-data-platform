@@ -234,24 +234,52 @@ export function renderGiftCodesPage(codes, { origin = "", now = Math.floor(Date.
 
 // 管理画面（OWNER・ADMIN）：一覧・手で足す・止める。
 const STATUS_JA = { SUCCESS: "成功", ALREADY: "交換済み", USER_ERROR: "ID誤り", CODE_INVALID: "コード無効", CODE_EXPIRED: "期限切れ", BUSY: "混雑", TIMEOUT: "時間切れ", UNKNOWN: "不明", PENDING: "待ち" };
+const CODE_STATUS_JA = { CANDIDATE: ["未確認", "warn"], ACTIVE: ["使える", "ok"], DISABLED: ["止めた", "off"], EXPIRED: ["期限切れ", "off"], INVALID: ["無効", "off"] };
+// スマホで見る前提（主人 2026-12-03「この画面見にくすぎやろ」）：表をやめて 1 コード 1 枚のカードにし、入力欄は横幅いっぱいに並べる。
 export function renderAdminGiftCodesPage(codes, summary = { on: false, byCode: {} }, { canManageAlliances = false, alliances = [] } = {}) {
   const dist = code => Object.entries((summary.byCode || {})[code] || {}).map(([k, n]) => `${STATUS_JA[k] || k} ${n}`).join("・");
-  const rows = codes.map(c => `<tr><td><b>${esc(c.code)}</b></td><td>${esc(c.status)}</td><td>${esc(c.sources)}</td><td>${esc(fmtDate(c.first_seen_at))}</td><td>${esc(c.expires_at ? fmtDate(c.expires_at) : "")}</td><td>${esc(dist(c.code))}</td><td>${c.status === "DISABLED" ? `<button data-a="enable" data-c="${esc(c.code)}">戻す</button>` : `<button data-a="disable" data-c="${esc(c.code)}">止める</button>`}</td></tr>`).join("");
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ギフトコード（管理） | EagleEye</title><style>body{margin:0;font-family:system-ui,sans-serif}.wrap{max-width:900px;margin:auto;padding:18px 16px 96px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px;border-bottom:1px solid var(--ee-border-soft,#334155);text-align:left}input,button{padding:8px 10px;border-radius:9px;border:1px solid var(--ee-border,#334155);background:transparent;color:inherit}.msg{margin:8px 0;color:var(--ee-subtext,#94a3b8)}</style></head><body><main class="wrap"><p><a href="/admin">← 管理画面</a></p><h1>ギフトコード</h1>
-<p class="msg">公式 Discord（EagleEye Support の #ギフコ に転送）を5分ごと、2つの公開リスト（kingshot.net・kingshotmastery.com）を30分ごとに確認しています。それより早く知ったコードは、ここから足せます。</p>
-<p><input id="code" placeholder="コード（例：ABC123）" maxlength="32"> <button id="add">足す</button> <span id="msg" class="msg"></span></p>
-<h2 style="font-size:16px;margin-top:22px">自動配布</h2>
+  const badge = st => { const [ja, tone] = CODE_STATUS_JA[st] || [st, "off"]; return `<span class="badge ${tone}">${esc(ja)}</span>`; };
+  const cards = codes.map(c => {
+    const d = dist(c.code);
+    const btn = c.status === "DISABLED" ? `<button data-a="enable" data-c="${esc(c.code)}">戻す</button>` : `<button class="danger" data-a="disable" data-c="${esc(c.code)}">止める</button>`;
+    return `<li class="code"><div class="code-top"><b class="code-name">${esc(c.code)}</b>${badge(c.status)}${btn}</div>
+<dl><dt>見つけた日</dt><dd>${esc(fmtDate(c.first_seen_at))}</dd><dt>期限</dt><dd>${esc(c.expires_at ? fmtDate(c.expires_at) : "不明")}</dd><dt>出典</dt><dd>${esc(String(c.sources || "").split(",").join("・"))}</dd>${d ? `<dt>配布の結果</dt><dd>${esc(d)}</dd>` : ""}</dl></li>`;
+  }).join("");
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ギフトコード（管理） | EagleEye</title><style>
+body{margin:0;font-family:system-ui,sans-serif}.wrap{max-width:720px;margin:auto;padding:18px 16px 110px;box-sizing:border-box}
+h1{font-size:22px;margin:6px 0 4px}h2{font-size:16px;margin:0 0 6px}
+.card{border:1px solid var(--ee-border-soft,#334155);border-radius:14px;padding:14px;margin:14px 0;background:var(--ee-panel,transparent)}
+.msg{margin:6px 0;color:var(--ee-subtext,#94a3b8);font-size:13px;line-height:1.6}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input{flex:1 1 140px;min-width:0}
+input,button{font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid var(--ee-border,#334155);background:transparent;color:inherit;box-sizing:border-box}
+button{white-space:nowrap;cursor:pointer}button.primary{background:var(--ee-blue,#2563eb);border-color:transparent;color:#fff}button.danger{color:var(--ee-danger,#f87171)}
+.state{font-size:15px}.state b.on{color:var(--ee-success,#4ade80)}
+ul.codes,ul.al{list-style:none;padding:0;margin:0}ul.al li{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--ee-border-soft,#334155)}
+li.code{border:1px solid var(--ee-border-soft,#334155);border-radius:12px;padding:12px;margin:10px 0}
+.code-top{display:flex;align-items:center;gap:8px}.code-name{font-size:17px;letter-spacing:.03em;word-break:break-all;flex:1}
+.badge{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid currentColor}.badge.ok{color:var(--ee-success,#4ade80)}.badge.warn{color:var(--ee-gold,#fbbf24)}.badge.off{color:var(--ee-subtext,#94a3b8)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0;font-size:13px}dt{color:var(--ee-subtext,#94a3b8)}dd{margin:0;word-break:break-all}
+pre{white-space:pre-wrap;word-break:break-all;font-size:12px}
+</style></head><body><main class="wrap"><p><a href="/admin">← 管理画面</a></p><h1>ギフトコード</h1>
+<p class="msg">公式 Discord（EagleEye Support の #ギフコ に転送）を5分ごと、2つの公開リスト（kingshot.net・kingshotmastery.com）を30分ごとに確認しています。</p>
+<section class="card"><h2>自動配布</h2>
+<p class="state">いまの状態：<b id="autoState" class="${summary.on ? "on" : ""}">${summary.on ? "オン" : "オフ"}</b></p>
 <p class="msg">オンにすると、5分ごとに、領主IDを登録している ADVANCED 以上の会員と、下の同盟のメンバー全員へ、使えるコードを公式の交換センターで交換します（1秒に5件ぶん・1回あたり約2分まで）。まだ確かめていないコードは、まず1人で試してから配ります。</p>
-<p>いまの状態：<b id="autoState">${summary.on ? "オン" : "オフ"}</b> <button id="autoBtn" data-a="${summary.on ? "auto-off" : "auto-on"}">${summary.on ? "オフにする" : "オンにする"}</button></p>
-<h2 style="font-size:16px;margin-top:22px">同盟ごとの配布（オーナー・管理者）</h2>
-<p class="msg">登録した同盟は、保存済みのメンバー表にいる全員（EagleEye を使っていない人も）に配ります。同盟はタグ（例：Pen）か同盟IDで指定します。</p>
-<ul>${alliances.length ? alliances.map(a => `<li>王国 ${esc(a.kid)} ・ ${esc(a.alliance)}${canManageAlliances ? ` <button data-al="remove" data-kid="${esc(a.kid)}" data-tag="${esc(a.alliance)}">外す</button>` : ""}</li>`).join("") : "<li>まだありません</li>"}</ul>
-${canManageAlliances ? '<p><input id="akid" placeholder="王国" inputmode="numeric" maxlength="5"> <input id="atag" placeholder="同盟タグ・同盟ID" maxlength="20"> <button id="aadd">足す</button></p>' : '<p class="msg">同盟の追加・削除はオーナー・管理者ができます。</p>'}
-<h2 style="font-size:16px;margin-top:22px">試しに交換（1人ぶん）</h2>
-<p class="msg">公式の交換センターで本当に交換します。成功・交換済み・期限切れなどの返事の番号を確かめるためのものです（自分のIDで試してください）。結果はコードの状態にも反映します。</p>
-<p><input id="tcode" placeholder="コード" maxlength="32"> <input id="tfid" placeholder="プレイヤーID" inputmode="numeric" maxlength="12"> <input id="tkid" placeholder="王国" inputmode="numeric" maxlength="5"> <button id="tgo">交換する</button></p>
-<pre id="tres" class="msg" style="white-space:pre-wrap"></pre>
-<table><thead><tr><th>コード</th><th>状態</th><th>出典</th><th>見つけた日</th><th>期限</th><th>配布の結果</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7">まだありません</td></tr>'}</tbody></table>
+<button id="autoBtn" class="${summary.on ? "danger" : "primary"}" data-a="${summary.on ? "auto-off" : "auto-on"}">${summary.on ? "オフにする" : "オンにする"}</button></section>
+<section class="card"><h2>コード（${codes.length}）</h2>
+<p class="msg">リストより早く知ったコードは、ここから足せます。</p>
+<div class="row"><input id="code" placeholder="コード（例：ABC123）" maxlength="32" autocapitalize="characters"><button id="add" class="primary">足す</button></div><p id="msg" class="msg"></p>
+<ul class="codes">${cards || '<li class="msg">まだありません</li>'}</ul></section>
+<section class="card"><h2>同盟ごとの配布</h2>
+<p class="msg">登録した同盟は、保存済みのメンバー表にいる全員（EagleEye を使っていない人も）に配ります。同盟はタグ（例：Pen）か同盟IDで指定します。追加・削除はオーナー・管理者ができます。</p>
+<ul class="al">${alliances.length ? alliances.map(a => `<li><span>王国 ${esc(a.kid)} ・ <b>${esc(a.alliance)}</b></span>${canManageAlliances ? ` <button class="danger" data-al="remove" data-kid="${esc(a.kid)}" data-tag="${esc(a.alliance)}">外す</button>` : ""}</li>`).join("") : '<li class="msg">まだありません</li>'}</ul>
+${canManageAlliances ? '<div class="row" style="margin-top:10px"><input id="akid" placeholder="王国" inputmode="numeric" maxlength="5" style="flex:0 1 90px"><input id="atag" placeholder="同盟タグ・同盟ID" maxlength="20"><button id="aadd" class="primary">足す</button></div>' : ""}</section>
+<section class="card"><h2>試しに交換（1人ぶん）</h2>
+<p class="msg">公式の交換センターで本当に交換します。返事の番号を確かめるためのものです（自分のIDで試してください）。結果はコードの状態にも反映します。</p>
+<div class="row"><input id="tcode" placeholder="コード" maxlength="32" autocapitalize="characters"></div>
+<div class="row" style="margin-top:8px"><input id="tfid" placeholder="プレイヤーID" inputmode="numeric" maxlength="12"><input id="tkid" placeholder="王国" inputmode="numeric" maxlength="5" style="flex:0 1 90px"></div>
+<div class="row" style="margin-top:8px"><button id="tgo" class="primary">交換する</button></div>
+<pre id="tres" class="msg"></pre></section>
 <script>function call(a,c){return fetch("/api/admin/gift-codes",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({action:a,code:c})}).then(function(r){return r.json()})}
 document.getElementById("autoBtn").onclick=function(){var b=this;if(b.dataset.a==="auto-on"&&!confirm("登録者全員への自動配布をオンにしますか？"))return;fetch("/api/admin/gift-codes",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({action:b.dataset.a})}).then(function(r){return r.json()}).then(function(d){if(d.ok)location.reload();else alert("失敗："+(d.error||""))})};
 function al(action,kid,tag){return fetch("/api/admin/gift-codes",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({action:"alliance-"+action,kid:kid,alliance:tag})}).then(function(r){return r.json()}).then(function(d){if(d.ok)location.reload();else alert("失敗："+(d.error||""))})}
