@@ -222,7 +222,7 @@ export function renderGiftCodesPage(codes, { origin = "", now = Math.floor(Date.
 </ol>
 <p>コードは大文字と小文字を区別します。1つのコードは1つのアカウントで1回だけ使えます。王国を移籍した直後は、今の王国の番号を入れてください。</p>
 <h2>EagleEye で自動で受け取る</h2>
-<p>EagleEye に領主IDを登録すると、新しいギフトコードを自動で受け取れるようになります（準備中）。登録は<a href="/my-player">マイページ</a>から無料でできます。</p>
+<p>ADVANCED 以上の会員で、領主IDを登録している方は、新しいギフトコードを EagleEye が自動で交換します。報酬はゲーム内のメールで受け取れます。領主IDの登録は<a href="/my-player">マイページ</a>からできます。</p>
 <p class="gc-note">EagleEye 調べ（${esc(fmtDate(now))} 時点）。期限や報酬はゲームの運営の発表で変わることがあります。EagleEye はキングショットの非公式サービスです。</p></article>
 <script>document.querySelectorAll(".gc-copy").forEach(function(b){b.onclick=function(){var c=b.dataset.code;(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(function(){b.textContent="コピーしました"},function(){b.textContent=c});setTimeout(function(){b.textContent="コピー"},2000)}})</script>`;
   const jsonLd = origin ? { "@context": "https://schema.org", "@graph": [
