@@ -142,7 +142,8 @@ test("お知らせはログインなしでも読める公開ページ（2026-11-
   const html = await res.text();
   assert.equal(res.status, 200);
   assert.match(html, /公開テスト/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/eagleeye-ks\.com\/news">/);
+  // 公開のお知らせが3件未満なので noindex（2026-12-03・中身の薄いページを検索に載せない）
+  assert.match(html, /<meta name="robots" content="noindex">/);
   assert.match(html, /ログイン<\/a>すると/);
   assert.ok(!html.includes("news-submit"), "投稿欄は出ない");
 });

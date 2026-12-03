@@ -155,12 +155,15 @@ function escapeHtml(value) {
 // 動作確認用の投稿（タイトルが「テスト」「てすと」「test」だけのもの）。ログインしていない人向けの公開版には出さない
 // （検索・AdSense の審査で「中身のないページ」に見えるため・2026-12-02）。ログイン中の画面には今まで通り出すので、削除はそこからできる。
 const PLACEHOLDER_NEWS_TITLE_RE = /^\s*(?:test|テスト|てすと)[\s\d!！。.]*$/i;
+export const NEWS_MIN_INDEXED = 3;
 export function isPlaceholderAnnouncement(item) {
   return PLACEHOLDER_NEWS_TITLE_RE.test(String(item?.title ?? ""));
 }
 
 export function renderNewsPage(items, { canPost = false, isOwner = false, queued = [], viewerId = null, unreadSince = null, publicView = false, origin = "" } = {}) {
   if (publicView) items = items.filter(item => !isPlaceholderAnnouncement(item));
+  // 公開のお知らせが少ないうちは、中身の薄いページとして検索に載せない（noindex・canonical なし＝広告タグも入らない・2026-12-03）。
+  const thinNews = publicView && items.length < NEWS_MIN_INDEXED;
   const fmt = at => new Date(Number(at) * 1000).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const canDelete = item => canPost && (isOwner || String(item.created_by || "") === String(viewerId || ""));
   const list = items.length ? items.map(item => {
@@ -182,7 +185,7 @@ export function renderNewsPage(items, { canPost = false, isOwner = false, queued
     'document.getElementById("news-submit").onclick=function(){var t=document.getElementById("news-title").value.trim(),b=document.getElementById("news-body").value.trim(),v=document.getElementById("news-at").value;if(!t||(!b&&!MEDIA.length)){msg.textContent=ERR.TITLE_AND_BODY_REQUIRED;return}if(UPLOADING){msg.textContent="画像・動画のアップロードが終わるまで待ってください。";return}var at=v?Math.floor(new Date(v).getTime()/1000):null;msg.textContent="送信中…";call({action:"create",title:t,body:b,publish_at:at,media:MEDIA}).then(function(d){if(d.ok)location.reload();else msg.textContent="失敗しました："+(ERR[d.error]||d.error||"")})};' +
     'function bind(sel,action,question){document.querySelectorAll(sel).forEach(function(b){b.onclick=function(){if(question&&!confirm(question))return;call({action:action,id:b.dataset.id}).then(function(d){if(d.ok)location.reload();else alert("失敗しました："+(d.error||""))})}})}' +
     'bind(".news-delete","delete","このお知らせを削除しますか？");bind(".news-approve","approve","承認して公開しますか？（公開日時を過ぎていればすぐ公開）");bind(".news-reject","reject","却下しますか？");})();</script>' : "";
-  return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>お知らせ | EagleEye</title><meta name="description" content="EagleEye（キングショット非公式データサービス）の新機能・メンテナンス・更新情報のお知らせ。">' + (publicView && origin ? '<link rel="canonical" href="' + escapeHtml(origin) + '/news">' : '') + '<style>' +
+  return '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>お知らせ | EagleEye</title><meta name="description" content="EagleEye（キングショット非公式データサービス）の新機能・メンテナンス・更新情報のお知らせ。">' + (publicView && thinNews ? '<meta name="robots" content="noindex">' : publicView && origin ? '<link rel="canonical" href="' + escapeHtml(origin) + '/news">' : '') + '<style>' +
     'body{margin:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{max-width:760px;margin:0 auto;padding:20px 16px calc(96px + env(safe-area-inset-bottom))}.back{color:var(--ee-cyan);text-decoration:none;font-size:13px}.eyebrow{margin-top:14px;color:var(--ee-cyan);font-size:11px;font-weight:900;letter-spacing:.1em}h1{margin:4px 0 14px;font-size:26px}' +
     '.news-item{margin:10px 0;padding:14px 16px;border:1px solid var(--ee-border-soft);border-radius:var(--ee-radius-lg,17px);background:var(--ee-panel)}.news-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.news-head h2{margin:0;font-size:16px}.news-head time{flex:0 0 auto;font-size:11px;color:var(--ee-subtext)}.news-item p{margin:8px 0 0;font-size:14px;line-height:1.7;color:var(--ee-text)}' +
     '.news-new{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;vertical-align:2px}.news-empty{padding:20px;border:1px dashed var(--ee-border-soft);border-radius:14px;color:var(--ee-subtext);text-align:center}' +
