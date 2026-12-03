@@ -157,9 +157,11 @@ export async function fetchDiscordGiftCodes(env, { fetchImpl = fetch, now = Math
   if (!res.ok) throw new Error(`discord: HTTP ${res.status}`);
   const messages = await res.json();
   if (!Array.isArray(messages) || !messages.length) return { codes: [], read: 0 };
-  // 本文が空ばかりなら MESSAGE CONTENT INTENT がオフ。カーソルは進めない（オンにしたら読み直す）。
-  const withText = messages.filter(m => (m.content || "").trim() || (m.embeds || []).length);
-  if (!withText.length && messages.some(m => !m.content)) { console.warn("gift_code_discord_no_content", "MESSAGE CONTENT INTENT がオフの可能性"); return { codes: [], read: messages.length, noContent: true }; }
+  // 普通の投稿（人・Webhook・フォローの転送＝type 0 か 19）が1件でも本文も埋め込みも添付も無ければ、MESSAGE CONTENT INTENT がオフ。
+  // カーソルは進めない（オンにしたら読み直す）。Discord の自動メッセージ（「〜をフォローしました」など）は本文があっても数えない（2026-12-03 の不具合）。
+  const isPost = m => m.type == null || m.type === 0 || m.type === 19;
+  const blank = m => !(m.content || "").trim() && !(m.embeds || []).length && !(m.attachments || []).length;
+  if (messages.some(m => isPost(m) && blank(m))) { console.warn("gift_code_discord_no_content", "MESSAGE CONTENT INTENT がオフの可能性"); return { codes: [], read: messages.length, noContent: true }; }
   const found = new Map();
   for (const m of messages) for (const x of extractGiftCodesFromMessage(m)) {
     const cur = found.get(x.code);
@@ -201,10 +203,12 @@ export async function adminGiftCodeAction(db, { action, code, userId }, now = Ma
 }
 
 const fmtDate = s => s ? new Date(s * 1000).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric" }) : "";
+// 期限は日本時間の日時まで（例：12/31 23:59 UTC → 2027/1/1 8:59）。日付だけだと「1日ずれた」ように見えるため。
+const fmtDateTime = s => s ? new Date(s * 1000).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 
 export function renderGiftCodesPage(codes, { origin = "", now = Math.floor(Date.now() / 1000) } = {}) {
   const canonical = origin + "/gift-codes";
-  const cards = codes.length ? codes.map(c => `<div class="gc-card"><div class="gc-code"><b>${esc(c.code)}</b><button type="button" class="gc-copy" data-code="${esc(c.code)}">コピー</button></div><small>${esc(fmtDate(c.first_seen_at))} に確認${c.expires_at ? `・期限 ${esc(fmtDate(c.expires_at))}` : "・期限の発表なし"}</small></div>`).join("")
+  const cards = codes.length ? codes.map(c => `<div class="gc-card"><div class="gc-code"><b>${esc(c.code)}</b><button type="button" class="gc-copy" data-code="${esc(c.code)}">コピー</button></div><small>${esc(fmtDate(c.first_seen_at))} に確認${c.expires_at ? `・${esc(fmtDateTime(c.expires_at))}まで（日本時間）` : "・期限の発表なし"}</small></div>`).join("")
     : '<div class="gc-empty">いま使えるコードは確認できていません。新しいコードは公式の発表を5分ごとに確認しています。</div>';
   const body = `<style>.gc-list{display:grid;gap:10px;margin:12px 0}.gc-card{padding:12px 14px;border:1px solid var(--ee-border-soft);border-radius:14px;background:var(--ee-panel)}.gc-code{display:flex;justify-content:space-between;align-items:center;gap:10px}.gc-code b{font-size:20px;letter-spacing:.04em;font-family:ui-monospace,monospace}.gc-copy{padding:6px 12px;border-radius:10px;border:1px solid var(--ee-border);background:transparent;color:var(--ee-text);font-weight:800}.gc-card small{color:var(--ee-subtext);font-size:12px}.gc-empty{padding:18px;border:1px dashed var(--ee-border-soft);border-radius:14px;color:var(--ee-subtext);text-align:center}article p,article li{font-size:14px;line-height:1.85}article ol{padding-left:20px}.gc-note{margin-top:22px;font-size:11px;color:var(--ee-subtext)}</style>
 <nav class="crumbs"><a href="/">EagleEye</a> › ギフトコード</nav>
