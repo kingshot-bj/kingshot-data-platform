@@ -10,7 +10,8 @@ import { renderKingdomWatchlistPageReplacement } from "./kingdom-watchlist-page.
 import { RANKING_BOARD_LABELS } from "./kingdom-terminology.js";
 import { renderHeroCatalogPage } from "./hero-catalog-page.js";
 import { renderPetCatalogPage } from "./pet-catalog.js";
-import { runGiftCodeDiscovery, listPublicGiftCodes, listAllGiftCodes, adminGiftCodeAction, renderGiftCodesPage, renderAdminGiftCodesPage } from "./gift-codes.js";
+import { testRedeemOne } from "./gift-redeem.js";
+import { normalizeGiftCode, runGiftCodeDiscovery, listPublicGiftCodes, listAllGiftCodes, adminGiftCodeAction, renderGiftCodesPage, renderAdminGiftCodesPage } from "./gift-codes.js";
 import { renderMasterCatalogPage } from "./master-catalog.js";
 import { renderPrivacyPolicyPage, renderTermsPage, renderAboutPage } from "./legal-pages.js";
 import { archiveStaleKingdomRankings, restoreArchivedKingdomRankingsIfMissing, withArchivedRankings, formatArchiveDate } from "./kingdom-ranking-archive.js";
@@ -4950,6 +4951,18 @@ const worker = {
         if (request.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405);
         if (!isSameOriginRequest(request)) return json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403);
         const payload = await request.json().catch(() => ({}));
+        // 試しに交換（1人ぶん）：公式の返事の番号を主人のアカウントで確かめる（gift-redeem.js）
+        if (payload.action === "test-redeem") {
+          const code = normalizeGiftCode(payload.code), fid = String(payload.fid || "").trim(), kid = String(payload.kid || "").trim();
+          if (!code || !/^\d{5,12}$/.test(fid) || !/^\d{1,5}$/.test(kid)) return json({ ok: false, error: "INVALID_INPUT" }, 400);
+          try {
+            const result = await testRedeemOne(env, { code, fid, kid });
+            await writeOwnerAuditLog(env, guard.auth, "GIFT_CODE_TEST_REDEEM", null, null, { code, fid, kid, status: result.status, err: result.errCode }).catch(() => {});
+            return json({ ok: true, code, result });
+          } catch (error) {
+            return json({ ok: false, error: String(error?.message || error).slice(0, 200) }, 502);
+          }
+        }
         const r = await adminGiftCodeAction(env.DB, { action: payload.action, code: payload.code, userId: guard.auth.user_id });
         if (r.ok) await writeOwnerAuditLog(env, guard.auth, "GIFT_CODE_" + String(payload.action || "").toUpperCase(), null, null, { code: r.code }).catch(() => {});
         return json(r, r.ok ? 200 : r.status || 400);

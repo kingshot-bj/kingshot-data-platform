@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install Worker dependencies
+        run: npm ci --no-audit --no-fund
       - name: Create preview
         id: preview
         env:
