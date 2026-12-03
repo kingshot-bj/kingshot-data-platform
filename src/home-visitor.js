@@ -41,6 +41,7 @@ function rankCard(title, icon, list, moreHref, moreLabel, lang = "ja") {
 }
 
 const TOOLS = [
+  ["/gift-codes", "🎁", "ギフトコード", "いま使えるコード"],
   ["/tools/hero-shards", "💎", "英雄の欠片計算", "★5までの必要数"],
   ["/tools/gold", "🪙", "黄金計算", "建物ごとのG1〜8"],
   ["/tools/gold-tech", "🔬", "黄金研究計算", "T11研究の必要数"],
@@ -53,6 +54,7 @@ const TOOLS = [
 
 // 英語版（/en）。ツールなどの中身はまだ日本語なので「(Japanese)」と書く。2026-11-19
 const TOOLS_EN = [
+  ["/gift-codes", "🎁", "Gift codes", "Codes you can use now (Japanese)"],
   ["/tools/hero-shards", "💎", "Hero shard calculator", "Shards needed up to 5★ (Japanese)"],
   ["/tools/gold", "🪙", "Gold calculator", "G1–G8 per building (Japanese)"],
   ["/tools/gold-tech", "🔬", "Gold research calculator", "T11 research costs (Japanese)"],

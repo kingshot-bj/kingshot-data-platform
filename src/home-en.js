@@ -96,6 +96,8 @@ export const HOME_EN = [
   ["英雄・黄金の解放時期", "When heroes and gold unlock"],
   ["英雄スキル・専用装備・英雄の装備", "Hero skills, exclusive gear, hero gear"],
   ["全英雄のスキル", "Skills of every hero"],
+  ["ギフトコード", "Gift codes"],
+  ["いま使えるコード", "Codes you can use now"],
   ["ペットカタログ", "Pet catalog"],
   ["全14匹の解放時期とスキル", "Unlock days and skills of all 14 pets"],
   ["マスターカタログ", "Master catalog"],
