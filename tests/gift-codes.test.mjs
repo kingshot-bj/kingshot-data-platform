@@ -86,6 +86,8 @@ test("公開ページ：canonical・コピー・公式の交換センターへ�
   const html = renderGiftCodesPage([{ code: "SAUL1130", first_seen_at: 1796280000, expires_at: null }], { origin: "https://eagleeye-ks.com", now: 1796280000 });
   assert.match(html, /<link rel="canonical" href="https:\/\/eagleeye-ks\.com\/gift-codes">/);
   assert.match(html, /data-code="SAUL1130"/);
+  // 期限は日本時間の日時まで
+  assert.match(renderGiftCodesPage([{ code: "KS27TGS", first_seen_at: 1796280000, expires_at: Date.UTC(2026, 11, 31, 23, 59, 59) / 1000 }], { origin: "https://x" }), /2027\/1\/1 8:59まで（日本時間）/);
   assert.match(html, /ks-giftcode\.centurygame\.com/);
   assert.match(html, /EagleEye 調べ/);
   assert.doesNotMatch(html, /とする解説|意見が分かれ|kingshotmastery|kingshot\.net/);
@@ -141,6 +143,15 @@ test("#ギフコ を読む：前回より新しい投稿だけ・最後の投稿
   const r3 = await fetchDiscordGiftCodes(env, { fetchImpl: f });
   assert.equal(r3.noContent, true);
   assert.equal(state.get("discord"), "1300000000000000010");
+  // 2026-12-03 の不具合：自動メッセージ（type 12 のフォロー追加）に本文があっても、普通の投稿が空なら読めていない
+  reply = [{ id: "1300000000000000098", type: 0, content: "", embeds: [], attachments: [] }, { id: "1300000000000000097", type: 12, content: "Kingshot #giveaway-n-code" }];
+  const r4 = await fetchDiscordGiftCodes(env, { fetchImpl: f });
+  assert.equal(r4.noContent, true);
+  assert.equal(state.get("discord"), "1300000000000000010", "カーソルを進めない");
+  // 自動メッセージだけなら読めている（進める）
+  reply = [{ id: "1300000000000000101", type: 12, content: "Kingshot.net #gift-codes" }];
+  await fetchDiscordGiftCodes(env, { fetchImpl: f });
+  assert.equal(state.get("discord"), "1300000000000000101");
   assert.equal((await fetchDiscordGiftCodes({ DB: db }, { fetchImpl: f })).skipped, "NOT_CONFIGURED");
 });
 
