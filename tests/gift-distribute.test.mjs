@@ -140,6 +140,8 @@ test("つなぎ：cron で裏で動かす・管理の API（オン・オフ）",
   const api = index.slice(index.indexOf('if (url.pathname === "/api/admin/gift-codes")'));
   assert.ok(api.indexOf("requireAdmin") < api.indexOf('payload.action === "auto-on"'));
   assert.match(api, /GIFT_AUTO_REDEEM_/);
+  // GET（管理者・オーナーの API）は配布の状態・最後の回・履歴も返す。requireAdmin の後
+  assert.ok(api.indexOf("requireAdmin") < api.indexOf("distribution: await loadDistributionSummary(env.DB)"));
 });
 
 test("同盟ごとの配布：登録した同盟のメンバー全員（EagleEye を使っていない人も）。登録者と重なる人は1回だけ", async () => {

@@ -4948,7 +4948,7 @@ const worker = {
       if (url.pathname === "/api/admin/gift-codes") {
         const guard = await requireAdmin(request, env);
         if (guard.error) return guard.error;
-        if (request.method === "GET") return json({ ok: true, codes: await listAllGiftCodes(env.DB) });
+        if (request.method === "GET") return json({ ok: true, codes: await listAllGiftCodes(env.DB), distribution: await loadDistributionSummary(env.DB) }); // 配布の状態・最後の回・履歴も（JARVIS がオーナーの API で読むため）
         if (request.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405);
         if (!isSameOriginRequest(request)) return json({ ok: false, error: "ORIGIN_NOT_ALLOWED" }, 403);
         const payload = await request.json().catch(() => ({}));
