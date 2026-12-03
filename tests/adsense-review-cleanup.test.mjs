@@ -44,3 +44,14 @@ test("お知らせ：公開のお知らせが3件未満なら noindex（canonica
   assert.doesNotMatch(many, /noindex/);
   assert.doesNotMatch(renderSitemapXml("https://x", [1]), /<loc>https:\/\/x\/news<\/loc>/);
 });
+
+test("共通メニューの役割の問い合わせ：ログインしていない人には 204（コンソールにエラーを出さない）。ヘッダーなしは今まで通り 401", async () => {
+  const worker = (await import("../src/index.js")).default;
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const optional = await worker.fetch(new Request("https://eagleeye-ks.com/api/me/advanced", { headers: { "x-ee-optional": "1" } }), {}, ctx);
+  assert.equal(optional.status, 204);
+  const plain = await worker.fetch(new Request("https://eagleeye-ks.com/api/me/advanced"), {}, ctx);
+  assert.equal(plain.status, 401);
+  const ui = readFileSync(new URL("../src/eagleeye-ui.js", import.meta.url), "utf8");
+  assert.match(ui, /fetch\("\/api\/me\/advanced",\{credentials:"same-origin",cache:"no-store",headers:\{"x-ee-optional":"1"\}\}\)\s*\.then\(function\(response\)\{return response\.ok\?response\.json\(\):null;\}\)\s*\.catch\(function\(\)\{return null;\}\)/);
+});

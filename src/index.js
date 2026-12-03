@@ -1894,6 +1894,9 @@ async function handleOwnerPlayerLinkSupportApi(request, env) {
 
 async function handleMyAdvancedApi(request, env) {
   const auth = await getAuthenticatedUser(request, env);
+  // 全ページの共通メニューが、ログインしていない人にも役割を聞きに来る。そのときは 401 ではなく 204（中身なし）で返し、
+  // ブラウザのコンソールにエラーを出さない（2026-12-03・AdSense 再申請前の確認）。メニューは中身なしを「ログインしていない」と扱う。
+  if ((!auth || auth.status !== "ACTIVE") && request.method === "GET" && request.headers.get("x-ee-optional") === "1") return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   if (!auth || auth.status !== "ACTIVE") return json({ ok: false, error: "UNAUTHORIZED" }, 401);
   if (!env.DB) return json({ ok: false, error: "DB_NOT_CONFIGURED" }, 503);
 

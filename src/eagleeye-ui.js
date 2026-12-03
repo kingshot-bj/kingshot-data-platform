@@ -229,7 +229,7 @@ export const EAGLEEYE_DRAWER_INIT = `
   // fetching a user-specific watchlist for visitors who are not authenticated.
   var roleStatePromise=window.__eagleEyeRoleStatePromise;
   if(!roleStatePromise){
-    roleStatePromise=fetch("/api/me/advanced",{credentials:"same-origin",cache:"no-store"})
+    roleStatePromise=fetch("/api/me/advanced",{credentials:"same-origin",cache:"no-store",headers:{"x-ee-optional":"1"}})
       .then(function(response){return response.ok?response.json():null;})
       .catch(function(){return null;});
     window.__eagleEyeRoleStatePromise=roleStatePromise;
