@@ -15,3 +15,10 @@ CREATE TABLE IF NOT EXISTS gift_codes (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_gift_codes_status ON gift_codes(status, first_seen_at DESC);
+
+-- Where each feed was last read (Discord: the last message id in the channel that receives the followed announcements).
+CREATE TABLE IF NOT EXISTS gift_code_feed_state (
+  source TEXT PRIMARY KEY,
+  cursor TEXT,
+  updated_at INTEGER NOT NULL
+);

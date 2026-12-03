@@ -1,5 +1,5 @@
 // ギフトコード（Issue #451・2026-12-03）。
-// ・見つける：30分ごとに2つの公開リスト（kingshot.net・kingshotmastery.com の JSON）を読み、知らないコードを「候補（CANDIDATE）」として保存する。
+// ・見つける：5分ごとに公式 Discord の転送先（#ギフコ）、30分ごとに2つの公開リスト（kingshot.net・kingshotmastery.com の JSON）を読み、知らないコードを「候補（CANDIDATE）」として保存する。
 //   片方が読めなくても、もう片方と手動の追加で続く。OWNER・ADMIN は手でコードを足せる。
 // ・本物かどうかは公式の交換センターの返事で決める（交換の部分は後の PR）。それまでは「候補」のまま公開ページに出す。
 // ・公開ページ /gift-codes：今使えるコード（リストに載っている・期限が切れていない・止めていない）。EagleEye 調べ。
@@ -89,12 +89,85 @@ export async function saveDiscoveredGiftCodes(db, codes, now = Math.floor(Date.n
 // cron（5分ごと）から呼ぶ。30分に1回だけリストを読む。
 export async function runGiftCodeDiscovery(env, { now = Math.floor(Date.now() / 1000), fetchImpl = fetch, force = false } = {}) {
   if (!env?.DB) return { skipped: "NO_DB" };
-  if (!force && Math.floor(now / 60) % GIFT_CODE_POLL_MINUTES >= 5) return { skipped: "NOT_THIS_TICK" };
-  const { codes, errors } = await fetchGiftCodeSources(fetchImpl);
-  const fresh = await saveDiscoveredGiftCodes(env.DB, codes, now);
+  const errors = [], codes = [];
+  // 公式 Discord（#ギフコ）：毎回（5分ごと）
+  try { codes.push(...(await fetchDiscordGiftCodes(env, { fetchImpl, now })).codes); }
+  catch (error) { errors.push({ source: "discord", message: String(error?.message || error).slice(0, 200) }); }
+  // 2つの公開リスト：30分に1回
+  if (force || Math.floor(now / 60) % GIFT_CODE_POLL_MINUTES < 5) {
+    const lists = await fetchGiftCodeSources(fetchImpl);
+    codes.push(...lists.codes); errors.push(...lists.errors);
+  } else if (!codes.length) return { skipped: "NOT_THIS_TICK", errors };
+  const merged = new Map();
+  for (const c of codes) { const m = merged.get(c.code); if (!m) merged.set(c.code, { ...c, sources: [...c.sources] }); else { m.sources.push(...c.sources); if (c.expiresAt && (!m.expiresAt || c.expiresAt < m.expiresAt)) m.expiresAt = c.expiresAt; } }
+  const fresh = await saveDiscoveredGiftCodes(env.DB, [...merged.values()], now);
   if (errors.length) console.warn("gift_code_source_failed", JSON.stringify(errors));
   if (fresh.length) console.log("gift_code_found", fresh.join(","));
-  return { found: codes.length, fresh, errors };
+  return { found: merged.size, fresh, errors };
+}
+
+// ---- 公式 Discord（フォローして転送されてくる投稿）----
+// 公式 Discord の #giveaway-n-code などを、EagleEye Support の #ギフコ（GIFT_CODE_DISCORD_CHANNEL_ID）にフォローしている。
+// 5分ごとに、前回より新しい投稿を読む（ボットに「メッセージ履歴を読む」と MESSAGE CONTENT INTENT が必要）。
+// 投稿の形：「Gift Code: MIDAUTUMN26」「Valid Until: September 29, 23:59 (UTC+0)」。ラベルの付いたコードだけを取る（ふつうの英単語を拾わない）。
+const DISCORD_API = "https://discord.com/api/v10";
+const CODE_LABEL_RE = /(?:gift\s*codes?|redeem\s*codes?|codes?|ギフトコード|交換コード|コード)\s*[:：]\s*[`*_]*([A-Za-z0-9]{3,32})/gi;
+// ラベルのあとに来ても、コードではない言葉
+const NOT_CODES = new Set(["HTTP", "HTTPS", "HERE", "REDEEM", "WEBSITE", "CHECK", "AVAILABLE", "CODES", "CODE", "BELOW", "ABOVE", "INGAME", "EXPIRED", "VALID", "UNTIL", "LINK"]);
+const MONTHS = { january: 0, february: 1, march: 2, april: 3, may: 4, june: 5, july: 6, august: 7, september: 8, october: 9, november: 10, december: 11 };
+
+// 「Valid Until: September 29, 23:59 (UTC+0)」→ 秒。年が書かれていなければ投稿の年（投稿より前になるなら次の年）。
+export function parseValidUntil(text, postedAt) {
+  const m = /valid\s*until\s*[:：]\s*([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})?,?\s*(?:(\d{1,2}):(\d{2}))?\s*(?:\(?\s*UTC\s*([+-]\d{1,2})?\s*\)?)?/i.exec(String(text || ""));
+  if (!m) return null;
+  const month = MONTHS[m[1].toLowerCase()];
+  if (month == null) return null;
+  const posted = new Date((postedAt || 0) * 1000);
+  let year = m[3] ? Number(m[3]) : posted.getUTCFullYear();
+  const hh = m[4] != null ? Number(m[4]) : 23, mm = m[5] != null ? Number(m[5]) : 59, off = m[6] ? Number(m[6]) : 0;
+  let t = Date.UTC(year, month, Number(m[2]), hh - off, mm, 59) / 1000;
+  if (!m[3] && postedAt && t < postedAt - 86400) t = Date.UTC(year + 1, month, Number(m[2]), hh - off, mm, 59) / 1000;
+  return Math.floor(t);
+}
+
+// 1つの投稿の文（本文・埋め込みの説明・フィールド）からコードを取り出す。
+export function extractGiftCodesFromMessage(message) {
+  const parts = [message?.content || ""];
+  for (const e of message?.embeds || []) { parts.push(e?.title || "", e?.description || ""); for (const f of e?.fields || []) parts.push(`${f?.name || ""}: ${f?.value || ""}`); }
+  const text = parts.join("\n");
+  const postedAt = Math.floor(Date.parse(message?.timestamp || "") / 1000) || null;
+  const expiresAt = parseValidUntil(text, postedAt);
+  const codes = new Set();
+  for (const m of text.matchAll(CODE_LABEL_RE)) { const c = normalizeGiftCode(m[1]); if (c && !NOT_CODES.has(c) && (/\d/.test(c) || c.length >= 6)) codes.add(c); }
+  return [...codes].map(code => ({ code, expiresAt, postedAt }));
+}
+
+async function readFeedCursor(db, source) {
+  const row = await db.prepare("SELECT cursor FROM gift_code_feed_state WHERE source = ?").bind(source).first();
+  return row?.cursor || null;
+}
+
+// #ギフコ の新しい投稿からコードを読む。初めての回は直近の50件だけを見る。
+export async function fetchDiscordGiftCodes(env, { fetchImpl = fetch, now = Math.floor(Date.now() / 1000) } = {}) {
+  const channel = String(env?.GIFT_CODE_DISCORD_CHANNEL_ID || "").trim();
+  if (!/^\d{15,22}$/.test(channel) || !env?.DISCORD_BOT_TOKEN || !env?.DB) return { skipped: "NOT_CONFIGURED", codes: [] };
+  const after = await readFeedCursor(env.DB, "discord");
+  const url = `${DISCORD_API}/channels/${channel}/messages?limit=50${after ? `&after=${after}` : ""}`;
+  const res = await fetchImpl(url, { headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "user-agent": "EagleEye (eagleeye-ks.com)" } });
+  if (!res.ok) throw new Error(`discord: HTTP ${res.status}`);
+  const messages = await res.json();
+  if (!Array.isArray(messages) || !messages.length) return { codes: [], read: 0 };
+  // 本文が空ばかりなら MESSAGE CONTENT INTENT がオフ。カーソルは進めない（オンにしたら読み直す）。
+  const withText = messages.filter(m => (m.content || "").trim() || (m.embeds || []).length);
+  if (!withText.length && messages.some(m => !m.content)) { console.warn("gift_code_discord_no_content", "MESSAGE CONTENT INTENT がオフの可能性"); return { codes: [], read: messages.length, noContent: true }; }
+  const found = new Map();
+  for (const m of messages) for (const x of extractGiftCodesFromMessage(m)) {
+    const cur = found.get(x.code);
+    if (!cur || (x.expiresAt && (!cur.expiresAt || x.expiresAt < cur.expiresAt))) found.set(x.code, { code: x.code, sources: ["discord"], expiresAt: x.expiresAt });
+  }
+  const newest = messages.map(m => String(m.id)).sort((a, b) => (BigInt(a) > BigInt(b) ? -1 : 1))[0];
+  await env.DB.prepare("INSERT INTO gift_code_feed_state (source, cursor, updated_at) VALUES ('discord', ?, ?) ON CONFLICT(source) DO UPDATE SET cursor = excluded.cursor, updated_at = excluded.updated_at").bind(newest, now).run();
+  return { codes: [...found.values()], read: messages.length };
 }
 
 // 公開ページに出すコード：止めていない・期限内・リストに載っている（または手で足した）。
@@ -132,10 +205,10 @@ const fmtDate = s => s ? new Date(s * 1000).toLocaleDateString("ja-JP", { timeZo
 export function renderGiftCodesPage(codes, { origin = "", now = Math.floor(Date.now() / 1000) } = {}) {
   const canonical = origin + "/gift-codes";
   const cards = codes.length ? codes.map(c => `<div class="gc-card"><div class="gc-code"><b>${esc(c.code)}</b><button type="button" class="gc-copy" data-code="${esc(c.code)}">コピー</button></div><small>${esc(fmtDate(c.first_seen_at))} に確認${c.expires_at ? `・期限 ${esc(fmtDate(c.expires_at))}` : "・期限の発表なし"}</small></div>`).join("")
-    : '<div class="gc-empty">いま使えるコードは確認できていません。新しいコードは30分ごとに確認しています。</div>';
+    : '<div class="gc-empty">いま使えるコードは確認できていません。新しいコードは公式の発表を5分ごとに確認しています。</div>';
   const body = `<style>.gc-list{display:grid;gap:10px;margin:12px 0}.gc-card{padding:12px 14px;border:1px solid var(--ee-border-soft);border-radius:14px;background:var(--ee-panel)}.gc-code{display:flex;justify-content:space-between;align-items:center;gap:10px}.gc-code b{font-size:20px;letter-spacing:.04em;font-family:ui-monospace,monospace}.gc-copy{padding:6px 12px;border-radius:10px;border:1px solid var(--ee-border);background:transparent;color:var(--ee-text);font-weight:800}.gc-card small{color:var(--ee-subtext);font-size:12px}.gc-empty{padding:18px;border:1px dashed var(--ee-border-soft);border-radius:14px;color:var(--ee-subtext);text-align:center}article p,article li{font-size:14px;line-height:1.85}article ol{padding-left:20px}.gc-note{margin-top:22px;font-size:11px;color:var(--ee-subtext)}</style>
 <nav class="crumbs"><a href="/">EagleEye</a> › ギフトコード</nav>
-<article><h1>キングショット ギフトコード一覧</h1><p class="lead">いま使えるキングショット（KingShot）のギフトコードです。新しいコードは30分ごとに確認しています。</p>
+<article><h1>キングショット ギフトコード一覧</h1><p class="lead">いま使えるキングショット（KingShot）のギフトコードです。新しいコードは公式の発表を5分ごとに確認しています。</p>
 <div class="gc-list">${cards}</div>
 <h2>ギフトコードの使い方</h2>
 <ol>
@@ -152,14 +225,14 @@ export function renderGiftCodesPage(codes, { origin = "", now = Math.floor(Date.
     { "@type": "WebPage", name: "キングショット ギフトコード一覧", url: canonical, inLanguage: "ja", dateModified: new Date(now * 1000).toISOString().slice(0, 10) },
     { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "EagleEye", item: origin + "/" }, { "@type": "ListItem", position: 2, name: "ギフトコード", item: canonical }] }
   ] } : null;
-  return shell({ title: "キングショット ギフトコード一覧（最新・使えるコード） | EagleEye", description: "キングショット（KingShot）でいま使えるギフトコードの一覧と、公式の交換センターでの使い方。新しいコードは30分ごとに確認しています。", canonical, body, jsonLd, origin });
+  return shell({ title: "キングショット ギフトコード一覧（最新・使えるコード） | EagleEye", description: "キングショット（KingShot）でいま使えるギフトコードの一覧と、公式の交換センターでの使い方。新しいコードは公式の発表を5分ごとに確認しています。", canonical, body, jsonLd, origin });
 }
 
 // 管理画面（OWNER・ADMIN）：一覧・手で足す・止める。
 export function renderAdminGiftCodesPage(codes) {
   const rows = codes.map(c => `<tr><td><b>${esc(c.code)}</b></td><td>${esc(c.status)}</td><td>${esc(c.sources)}</td><td>${esc(fmtDate(c.first_seen_at))}</td><td>${esc(c.expires_at ? fmtDate(c.expires_at) : "")}</td><td>${c.status === "DISABLED" ? `<button data-a="enable" data-c="${esc(c.code)}">戻す</button>` : `<button data-a="disable" data-c="${esc(c.code)}">止める</button>`}</td></tr>`).join("");
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ギフトコード（管理） | EagleEye</title><style>body{margin:0;font-family:system-ui,sans-serif}.wrap{max-width:900px;margin:auto;padding:18px 16px 96px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px;border-bottom:1px solid var(--ee-border-soft,#334155);text-align:left}input,button{padding:8px 10px;border-radius:9px;border:1px solid var(--ee-border,#334155);background:transparent;color:inherit}.msg{margin:8px 0;color:var(--ee-subtext,#94a3b8)}</style></head><body><main class="wrap"><p><a href="/admin">← 管理画面</a></p><h1>ギフトコード</h1>
-<p class="msg">2つの公開リスト（kingshot.net・kingshotmastery.com）を30分ごとに確認しています。リストより早く知ったコードは、ここから足せます。</p>
+<p class="msg">公式 Discord（EagleEye Support の #ギフコ に転送）を5分ごと、2つの公開リスト（kingshot.net・kingshotmastery.com）を30分ごとに確認しています。それより早く知ったコードは、ここから足せます。</p>
 <p><input id="code" placeholder="コード（例：ABC123）" maxlength="32"> <button id="add">足す</button> <span id="msg" class="msg"></span></p>
 <table><thead><tr><th>コード</th><th>状態</th><th>出典</th><th>見つけた日</th><th>期限</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="6">まだありません</td></tr>'}</tbody></table>
 <script>function call(a,c){return fetch("/api/admin/gift-codes",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({action:a,code:c})}).then(function(r){return r.json()})}

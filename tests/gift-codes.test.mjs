@@ -106,3 +106,55 @@ test("つなぎ：ルート・cron・サイトマップ・ホーム・migration"
   assert.match(readFileSync(new URL("../src/home-visitor.js", import.meta.url), "utf8"), /"\/gift-codes", "🎁", "ギフトコード"/);
   assert.match(readFileSync(new URL("../migrations/0075_gift_codes.sql", import.meta.url), "utf8"), /CREATE TABLE IF NOT EXISTS gift_codes/);
 });
+
+import { extractGiftCodesFromMessage, parseValidUntil, fetchDiscordGiftCodes } from "../src/gift-codes.js";
+
+const OFFICIAL_POST = { id: "1300000000000000010", timestamp: "2026-09-25T13:10:00.000Z", content: "@here\n🎁 Gift Code: `MIDAUTUMN26`\n📅 Valid Until: September 29, 23:59 (UTC+0)\n🔗 Redeem on Website: https://ks-giftcode.centurygame.com/\n🕹️ Check All available codes: https://kingshotwiki.com/giftcodes/\n🎯 Kingshot Official Store: https://store.centurygames.com/kingshot?code=aacf49817d", embeds: [{ title: "Gift Code Center", description: "Kingshot is an innovative idle medieval survival game" }] };
+
+test("公式 Discord の投稿からコードと期限を取り出す（ふつうの言葉や URL は拾わない）", () => {
+  const r = extractGiftCodesFromMessage(OFFICIAL_POST);
+  assert.deepEqual(r.map(x => x.code), ["MIDAUTUMN26"]);
+  assert.equal(r[0].expiresAt, Date.UTC(2026, 8, 29, 23, 59, 59) / 1000);
+  assert.deepEqual(extractGiftCodesFromMessage({ content: "Check all codes: https://x\nRedeem code: here", timestamp: "2026-01-01T00:00:00Z" }), []);
+  assert.deepEqual(extractGiftCodesFromMessage({ content: "ギフトコード：FORTHEKINGDOM", timestamp: "2026-11-05T00:00:00Z" }).map(x => x.code), ["FORTHEKINGDOM"]);
+  // 年をまたぐ期限（12月の投稿で「January 3」）
+  assert.equal(parseValidUntil("Valid Until: January 3, 12:00 (UTC+0)", Date.UTC(2026, 11, 30) / 1000), Date.UTC(2027, 0, 3, 12, 0, 59) / 1000);
+  assert.equal(parseValidUntil("no date", 1), null);
+});
+
+test("#ギフコ を読む：前回より新しい投稿だけ・最後の投稿を覚える・本文が空なら覚えない", async () => {
+  const state = new Map(); const calls = [];
+  const db = { prepare: sql => { let a = []; const s = { bind: (...x) => { a = x; return s; }, first: async () => sql.startsWith("SELECT cursor") ? (state.has(a[0]) ? { cursor: state.get(a[0]) } : null) : null, run: async () => { if (sql.startsWith("INSERT INTO gift_code_feed_state")) state.set("discord", a[0]); return {}; } }; return s; } };
+  const env = { DB: db, DISCORD_BOT_TOKEN: "t", GIFT_CODE_DISCORD_CHANNEL_ID: "1577962284729237575" };
+  let reply = [OFFICIAL_POST, { id: "1300000000000000005", timestamp: "2026-09-20T00:00:00Z", content: "hello" }];
+  const f = async (url, init) => { calls.push({ url, auth: init.headers.authorization }); return { ok: true, json: async () => reply }; };
+  const r1 = await fetchDiscordGiftCodes(env, { fetchImpl: f });
+  assert.deepEqual(r1.codes.map(c => c.code), ["MIDAUTUMN26"]);
+  assert.match(calls[0].url, /channels\/1577962284729237575\/messages\?limit=50$/);
+  assert.equal(calls[0].auth, "Bot t");
+  assert.equal(state.get("discord"), "1300000000000000010", "いちばん新しい投稿を覚える");
+  reply = [];
+  await fetchDiscordGiftCodes(env, { fetchImpl: f });
+  assert.match(calls[1].url, /after=1300000000000000010$/);
+  // 本文が空（MESSAGE CONTENT INTENT がオフ）：カーソルを進めない
+  reply = [{ id: "1300000000000000099", content: "", embeds: [] }];
+  const r3 = await fetchDiscordGiftCodes(env, { fetchImpl: f });
+  assert.equal(r3.noContent, true);
+  assert.equal(state.get("discord"), "1300000000000000010");
+  assert.equal((await fetchDiscordGiftCodes({ DB: db }, { fetchImpl: f })).skipped, "NOT_CONFIGURED");
+});
+
+test("cron：Discord は毎回、公開リストは30分に1回。Discord が落ちても公開リストは読む", async () => {
+  const db = fakeDb(); const urls = [];
+  db.prepare = (orig => sql => sql.includes("gift_code_feed_state") ? { bind() { return this; }, first: async () => null, run: async () => ({}) } : orig(sql))(db.prepare);
+  const env = { DB: db, DISCORD_BOT_TOKEN: "t", GIFT_CODE_DISCORD_CHANNEL_ID: "1577962284729237575" };
+  const f = async url => { urls.push(url); if (url.includes("discord.com")) return { ok: true, json: async () => [OFFICIAL_POST] }; return fetchOk(url); };
+  const tick = 1800 * 998000;
+  const off = await runGiftCodeDiscovery(env, { now: tick + 10 * 60, fetchImpl: f });
+  assert.deepEqual(off.fresh, ["MIDAUTUMN26"]);
+  assert.equal(urls.filter(u => !u.includes("discord.com")).length, 0, "30分ちょうどでなければ公開リストは読まない");
+  const down = async url => { if (url.includes("discord.com")) return { ok: false, status: 403 }; return fetchOk(url); };
+  const on = await runGiftCodeDiscovery(env, { now: tick + 60, fetchImpl: down });
+  assert.match(on.errors[0].message, /discord: HTTP 403/);
+  assert.equal(on.fresh.length, 3);
+});
