@@ -4944,7 +4944,7 @@ const worker = {
       if (url.pathname === "/master-catalog") return await servePublicCached(request, executionContext, async () => eagleEyeHtmlResponse(renderMasterCatalogPage({ origin: publicOrigin(request, env) })), PUBLIC_CACHE_TTL.static);
       // ギフトコード（Issue #451）：公開の一覧（30分キャッシュ）と、OWNER・ADMIN の管理。
       if (url.pathname === "/gift-codes") return await servePublicCached(request, executionContext, async () => eagleEyeHtmlResponse(renderGiftCodesPage(env.DB ? await listPublicGiftCodes(env.DB).catch(() => []) : [], { origin: publicOrigin(request, env) })), 1800);
-      if (url.pathname === "/admin/gift-codes") { const guard = await requireAdmin(request, env); if (guard.error) return guard.error; return eagleEyeHtmlResponse(renderAdminGiftCodesPage(await listAllGiftCodes(env.DB), await loadDistributionSummary(env.DB), { isOwner: guard.auth.role === "OWNER", alliances: await listAllianceTargets(env.DB) })); }
+      if (url.pathname === "/admin/gift-codes") { const guard = await requireAdmin(request, env); if (guard.error) return guard.error; return eagleEyeHtmlResponse(renderAdminGiftCodesPage(await listAllGiftCodes(env.DB), await loadDistributionSummary(env.DB), { canManageAlliances: guard.auth.role === "OWNER" || guard.auth.role === "ADMIN", alliances: await listAllianceTargets(env.DB) })); }
       if (url.pathname === "/api/admin/gift-codes") {
         const guard = await requireAdmin(request, env);
         if (guard.error) return guard.error;
@@ -4964,9 +4964,9 @@ const worker = {
             return json({ ok: false, error: String(error?.message || error).slice(0, 200) }, 502);
           }
         }
-        // 同盟ごとの配布：今はオーナーだけ（主人の決定 2026-12-03）
+        // 同盟ごとの配布：OWNER・ADMIN（requireAdmin で確認済み・主人の決定 2026-12-03）
         if (payload.action === "alliance-add" || payload.action === "alliance-remove") {
-          if (guard.auth.role !== "OWNER") return json({ ok: false, error: "OWNER_REQUIRED" }, 403);
+          if (guard.auth.role !== "OWNER" && guard.auth.role !== "ADMIN") return json({ ok: false, error: "ADMIN_REQUIRED" }, 403);
           const r = await setAllianceTarget(env.DB, { kid: payload.kid, alliance: payload.alliance, enabled: payload.action === "alliance-add", userId: guard.auth.user_id });
           if (r.ok) await writeOwnerAuditLog(env, guard.auth, "GIFT_ALLIANCE_" + (payload.action === "alliance-add" ? "ADD" : "REMOVE"), null, null, { kid: r.kid, alliance: r.alliance }).catch(() => {});
           return json(r, r.ok ? 200 : r.status || 400);

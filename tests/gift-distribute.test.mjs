@@ -162,14 +162,15 @@ test("同盟ごとの配布：登録した同盟のメンバー全員（EagleEye
   assert.deepEqual(log2.map(x => x[0]).sort(), ["222000001", "222000002"]);
 });
 
-test("同盟の追加・削除はオーナーだけ（API）。管理画面はオーナー以外には追加の欄を出さない", () => {
+test("同盟の追加・削除はオーナー・管理者（API で確認）。管理画面は役割に応じて追加の欄を出す", () => {
   const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const api = index.slice(index.indexOf('if (url.pathname === "/api/admin/gift-codes")'));
+  assert.ok(api.indexOf("requireAdmin") < api.indexOf('payload.action === "alliance-add"'), "requireAdmin（ADMIN・OWNER）の後");
   const block = api.slice(api.indexOf('payload.action === "alliance-add"'));
-  assert.ok(block.indexOf('guard.auth.role !== "OWNER"') < block.indexOf("setAllianceTarget("));
-  const owner = renderAdminGiftCodesPage([], { on: false, byCode: {} }, { isOwner: true, alliances: [{ kid: 1524, alliance: "Pen", enabled: 1 }] });
-  assert.match(owner, /id="aadd"/); assert.match(owner, /data-al="remove"/);
-  const admin = renderAdminGiftCodesPage([], { on: false, byCode: {} }, { isOwner: false, alliances: [{ kid: 1524, alliance: "Pen", enabled: 1 }] });
-  assert.doesNotMatch(admin, /id="aadd"|data-al="remove"/);
-  for (const m of owner.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
+  assert.ok(block.indexOf('guard.auth.role !== "OWNER" && guard.auth.role !== "ADMIN"') < block.indexOf("setAllianceTarget("));
+  const can = renderAdminGiftCodesPage([], { on: false, byCode: {} }, { canManageAlliances: true, alliances: [{ kid: 1524, alliance: "Pen", enabled: 1 }] });
+  assert.match(can, /id="aadd"/); assert.match(can, /data-al="remove"/); assert.match(can, /オーナー・管理者/);
+  const cannot = renderAdminGiftCodesPage([], { on: false, byCode: {} }, { canManageAlliances: false, alliances: [{ kid: 1524, alliance: "Pen", enabled: 1 }] });
+  assert.doesNotMatch(cannot, /id="aadd"|data-al="remove"/);
+  for (const m of can.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
 });

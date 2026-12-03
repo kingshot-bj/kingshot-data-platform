@@ -1,8 +1,8 @@
 // ギフトコードの自動配布（Issue #451 の3つ目・2026-12-03）。
 // ・領主IDを登録している ADVANCED 以上の会員（user_player_links の ACTIVE・MAIN も SUB も）に、使えるコードを公式の交換センターで交換する。
 //   主人の決定（2026-12-03）：ADVANCED 以上には無条件で配布する（本人の申し込みは不要）。BASIC には今は配らない。
-// ・同盟ごとの配布：オーナーが登録した同盟（gift_alliance_targets）のメンバー表にいる全員にも配る（EagleEye を使っていない人も）。
-//   主人の決定（2026-12-03）：今はオーナーだけが使える機能。
+// ・同盟ごとの配布：オーナー・管理者が登録した同盟（gift_alliance_targets）のメンバー表にいる全員にも配る（EagleEye を使っていない人も）。
+//   主人の決定（2026-12-03）：オーナー・管理者が使える機能（最初はオーナーだけ→同じ日に管理者も）。
 // ・管理画面のスイッチがオンのときだけ動く（最初はオフ。主人が「試しに交換」で確かめてからオンにする）。
 // ・5分ごとの cron で、1回あたり時間の上限（budgetMs）まで。終わらなかった分は次の回に続ける。同時に2つ動かない（ロック）。
 // ・まだ本物と確かめていない候補のコードは、まず1人だけで試す。「存在しない」「期限切れ」ならそこで止める。
@@ -41,7 +41,7 @@ export async function loadDistributionTargets(db, code, limit, maxAttempts = DIS
   return results.map(r => ({ fid: String(r.fid), kid: String(r.kid), code, requestedBy: "self" }));
 }
 
-// ---- 同盟ごとの配布（オーナーだけ）----
+// ---- 同盟ごとの配布（オーナー・管理者）----
 export async function listAllianceTargets(db) {
   const { results = [] } = await db.prepare("SELECT kid, alliance, enabled, updated_at FROM gift_alliance_targets ORDER BY kid, alliance").all().catch(() => ({ results: [] }));
   return results;

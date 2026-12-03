@@ -230,7 +230,7 @@ export function renderGiftCodesPage(codes, { origin = "", now = Math.floor(Date.
 
 // 管理画面（OWNER・ADMIN）：一覧・手で足す・止める。
 const STATUS_JA = { SUCCESS: "成功", ALREADY: "交換済み", USER_ERROR: "ID誤り", CODE_INVALID: "コード無効", CODE_EXPIRED: "期限切れ", BUSY: "混雑", TIMEOUT: "時間切れ", UNKNOWN: "不明", PENDING: "待ち" };
-export function renderAdminGiftCodesPage(codes, summary = { on: false, byCode: {} }, { isOwner = false, alliances = [] } = {}) {
+export function renderAdminGiftCodesPage(codes, summary = { on: false, byCode: {} }, { canManageAlliances = false, alliances = [] } = {}) {
   const dist = code => Object.entries((summary.byCode || {})[code] || {}).map(([k, n]) => `${STATUS_JA[k] || k} ${n}`).join("・");
   const rows = codes.map(c => `<tr><td><b>${esc(c.code)}</b></td><td>${esc(c.status)}</td><td>${esc(c.sources)}</td><td>${esc(fmtDate(c.first_seen_at))}</td><td>${esc(c.expires_at ? fmtDate(c.expires_at) : "")}</td><td>${esc(dist(c.code))}</td><td>${c.status === "DISABLED" ? `<button data-a="enable" data-c="${esc(c.code)}">戻す</button>` : `<button data-a="disable" data-c="${esc(c.code)}">止める</button>`}</td></tr>`).join("");
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ギフトコード（管理） | EagleEye</title><style>body{margin:0;font-family:system-ui,sans-serif}.wrap{max-width:900px;margin:auto;padding:18px 16px 96px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px;border-bottom:1px solid var(--ee-border-soft,#334155);text-align:left}input,button{padding:8px 10px;border-radius:9px;border:1px solid var(--ee-border,#334155);background:transparent;color:inherit}.msg{margin:8px 0;color:var(--ee-subtext,#94a3b8)}</style></head><body><main class="wrap"><p><a href="/admin">← 管理画面</a></p><h1>ギフトコード</h1>
@@ -239,10 +239,10 @@ export function renderAdminGiftCodesPage(codes, summary = { on: false, byCode: {
 <h2 style="font-size:16px;margin-top:22px">自動配布</h2>
 <p class="msg">オンにすると、5分ごとに、領主IDを登録している ADVANCED 以上の会員と、下の同盟のメンバー全員へ、使えるコードを公式の交換センターで交換します（1秒に5件ぶん・1回あたり約2分まで）。まだ確かめていないコードは、まず1人で試してから配ります。</p>
 <p>いまの状態：<b id="autoState">${summary.on ? "オン" : "オフ"}</b> <button id="autoBtn" data-a="${summary.on ? "auto-off" : "auto-on"}">${summary.on ? "オフにする" : "オンにする"}</button></p>
-<h2 style="font-size:16px;margin-top:22px">同盟ごとの配布（オーナーだけ）</h2>
+<h2 style="font-size:16px;margin-top:22px">同盟ごとの配布（オーナー・管理者）</h2>
 <p class="msg">登録した同盟は、保存済みのメンバー表にいる全員（EagleEye を使っていない人も）に配ります。同盟はタグ（例：Pen）か同盟IDで指定します。</p>
-<ul>${alliances.length ? alliances.map(a => `<li>王国 ${esc(a.kid)} ・ ${esc(a.alliance)}${isOwner ? ` <button data-al="remove" data-kid="${esc(a.kid)}" data-tag="${esc(a.alliance)}">外す</button>` : ""}</li>`).join("") : "<li>まだありません</li>"}</ul>
-${isOwner ? '<p><input id="akid" placeholder="王国" inputmode="numeric" maxlength="5"> <input id="atag" placeholder="同盟タグ・同盟ID" maxlength="20"> <button id="aadd">足す</button></p>' : '<p class="msg">同盟の追加・削除はオーナーだけができます。</p>'}
+<ul>${alliances.length ? alliances.map(a => `<li>王国 ${esc(a.kid)} ・ ${esc(a.alliance)}${canManageAlliances ? ` <button data-al="remove" data-kid="${esc(a.kid)}" data-tag="${esc(a.alliance)}">外す</button>` : ""}</li>`).join("") : "<li>まだありません</li>"}</ul>
+${canManageAlliances ? '<p><input id="akid" placeholder="王国" inputmode="numeric" maxlength="5"> <input id="atag" placeholder="同盟タグ・同盟ID" maxlength="20"> <button id="aadd">足す</button></p>' : '<p class="msg">同盟の追加・削除はオーナー・管理者ができます。</p>'}
 <h2 style="font-size:16px;margin-top:22px">試しに交換（1人ぶん）</h2>
 <p class="msg">公式の交換センターで本当に交換します。成功・交換済み・期限切れなどの返事の番号を確かめるためのものです（自分のIDで試してください）。結果はコードの状態にも反映します。</p>
 <p><input id="tcode" placeholder="コード" maxlength="32"> <input id="tfid" placeholder="プレイヤーID" inputmode="numeric" maxlength="12"> <input id="tkid" placeholder="王国" inputmode="numeric" maxlength="5"> <button id="tgo">交換する</button></p>
