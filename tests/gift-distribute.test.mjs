@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { runGiftDistribution, setAutoRedeem, isAutoRedeemOn, loadDistributionTargets, loadDistributionSummary } from "../src/gift-distribute.js";
-import { renderAdminGiftCodesPage } from "../src/gift-codes.js";
+import { renderAdminGiftCodesPage, describeLastRun } from "../src/gift-codes.js";
 
 function d1() {
   const raw = new DatabaseSync(":memory:");
-  raw.exec("CREATE TABLE players (governor_id TEXT PRIMARY KEY, kid INTEGER)");
+  raw.exec("CREATE TABLE players (governor_id TEXT PRIMARY KEY, kid INTEGER, nick_name TEXT)");
   raw.exec("CREATE TABLE user_player_links (link_id TEXT PRIMARY KEY, user_id TEXT, governor_id TEXT, kingdom_id INTEGER, account_type TEXT, status TEXT, created_at INTEGER)");
   raw.exec("CREATE TABLE users (user_id TEXT PRIMARY KEY, role TEXT, status TEXT)");
   for (const f of ["0075_gift_codes.sql", "0076_gift_redemptions.sql", "0077_gift_alliance_targets.sql"]) raw.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
@@ -31,7 +31,7 @@ function seed(db, n = 5) {
   db.raw.prepare("INSERT INTO users VALUES ('ub', 'BASIC', 'ACTIVE')").run();
   db.raw.prepare("INSERT INTO user_player_links VALUES ('ld', 'ud', '778', 1524, 'MAIN', 'ACTIVE', 101)").run();
   db.raw.prepare("INSERT INTO users VALUES ('ud', 'ADVANCED', 'DISABLED')").run();
-  db.raw.prepare("INSERT INTO players VALUES (?, 1530)").run(String(222000002)); // 移籍した人：最新の王国を使う
+  db.raw.prepare("INSERT INTO players (governor_id, kid, nick_name) VALUES (?, 1530, 'たろう')").run(String(222000002)); // 移籍した人：最新の王国を使う
   db.raw.prepare("INSERT INTO user_player_links VALUES ('lx', 'ux', '999', 1524, 'MAIN', 'DISABLED', 0)").run();
 }
 function addCode(db, code, status = "CANDIDATE", expires = null) {
@@ -173,4 +173,39 @@ test("同盟の追加・削除はオーナー・管理者（API で確認）。�
   const cannot = renderAdminGiftCodesPage([], { on: false, byCode: {} }, { canManageAlliances: false, alliances: [{ kid: 1524, alliance: "Pen", enabled: 1 }] });
   assert.doesNotMatch(cannot, /id="aadd"|data-al="remove"/);
   for (const m of can.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
+});
+
+test("最後に動いた回の結果と配布の履歴を管理画面に出す（2026-12-03「配布の結果どこにあるん？」）", async () => {
+  const db = d1(); addCode(db, "ABC123"); await setAutoRedeem(db, true, T0);
+  // 配る相手がいない
+  await runGiftDistribution({ DB: db }, { ...fast, launch: async () => { throw new Error("開かない"); } });
+  let sum = await loadDistributionSummary(db);
+  assert.deepEqual(sum.lastRun.targets.ABC123, { members: 0, alliances: 0 });
+  assert.match(describeLastRun(sum.lastRun), /配る相手がいません/);
+  assert.match(renderAdminGiftCodesPage([], sum), /まだ1件も配っていません/);
+  // 配った
+  seed(db);
+  const launch = fakeLaunch(() => ({ code: 0, msg: "SUCCESS" }));
+  await runGiftDistribution({ DB: db }, { ...fast, launch });
+  sum = await loadDistributionSummary(db);
+  assert.match(describeLastRun(sum.lastRun), /5 件交換 — ABC123（成功 5）/);
+  assert.equal(sum.history.length, 5);
+  const html = renderAdminGiftCodesPage([{ code: "ABC123", status: "ACTIVE", sources: "discord", first_seen_at: T0 }], sum);
+  assert.match(html, /配布の履歴/); assert.match(html, /たろう <small>222000002 ・ 王国 1530/);
+  for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
+  assert.match(describeLastRun(sum.lastRun, { anyHistory: true }), /件交換/);
+  // 次の回：全員に配り終わっている
+  await runGiftDistribution({ DB: db }, { ...fast, launch: async () => { throw new Error("開かない"); } });
+  assert.match(describeLastRun((await loadDistributionSummary(db)).lastRun, { anyHistory: true }), /配り終わっています/);
+  // エラーも残す
+  addCode(db, "NEW999");
+  await assert.rejects(runGiftDistribution({ DB: db }, { ...fast, launch: async () => { throw new Error("BROWSER_DOWN"); } }), /BROWSER_DOWN/);
+  assert.match(describeLastRun((await loadDistributionSummary(db)).lastRun), /エラーで止まりました（BROWSER_DOWN）/);
+  // オフの間は上書きしない
+  await setAutoRedeem(db, false, T0);
+  await runGiftDistribution({ DB: db }, fast);
+  assert.match(describeLastRun((await loadDistributionSummary(db)).lastRun), /BROWSER_DOWN/);
+  assert.match(describeLastRun(null), /まだ一度も動いていません/);
+  assert.match(describeLastRun({ at: T0, error: "x" }), /エラーで止まりました（x）/);
+  assert.match(describeLastRun({ at: T0, skipped: "NO_CODES" }), /配れるコードがない/);
 });

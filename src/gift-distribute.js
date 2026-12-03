@@ -79,7 +79,27 @@ async function codeStatus(db, code) {
 }
 
 // cron（5分ごと）から呼ぶ。
-export async function runGiftDistribution(env, { now = () => Date.now(), launch = launchGiftBrowser, options = {}, budgetMs = DISTRIBUTION_DEFAULTS.budgetMs, maxPerRun = DISTRIBUTION_DEFAULTS.maxPerRun, sleep } = {}) {
+// 最後に動いた回の結果を残す（管理画面に「なぜ配られていないか」を出すため。主人 2026-12-03「配布の結果どこにあるん？」）
+async function saveLastRun(db, result, at) {
+  try {
+    await db.prepare(`INSERT INTO ${STATE} (source, cursor, updated_at) VALUES ('distribution_last', ?, ?) ON CONFLICT(source) DO UPDATE SET cursor = excluded.cursor, updated_at = excluded.updated_at`).bind(JSON.stringify(result).slice(0, 2000), at).run();
+  } catch {}
+}
+export async function runGiftDistribution(env, opts = {}) {
+  const db = env?.DB;
+  const at = Math.floor((opts.now || Date.now)() / 1000);
+  let result;
+  try {
+    result = await distribute(env, opts);
+  } catch (error) {
+    if (db) await saveLastRun(db, { error: String(error?.message || error).slice(0, 300) }, at);
+    throw error;
+  }
+  // スイッチがオフの間は 5 分ごとに書かない（オフにする前の最後の結果を残す）
+  if (db && result?.skipped !== "OFF" && result?.skipped !== "NOT_CONFIGURED") await saveLastRun(db, result, at);
+  return result;
+}
+async function distribute(env, { now = () => Date.now(), launch = launchGiftBrowser, options = {}, budgetMs = DISTRIBUTION_DEFAULTS.budgetMs, maxPerRun = DISTRIBUTION_DEFAULTS.maxPerRun, sleep } = {}) {
   const db = env?.DB;
   if (!db || !env?.BROWSER && launch === launchGiftBrowser) return { skipped: "NOT_CONFIGURED" };
   if (!(await isAutoRedeemOn(db))) return { skipped: "OFF" };
@@ -87,7 +107,7 @@ export async function runGiftDistribution(env, { now = () => Date.now(), launch 
   const codes = await liveCodes(db, nowSec());
   if (!codes.length) return { skipped: "NO_CODES" };
   if (!(await takeLock(db, nowSec(), DISTRIBUTION_DEFAULTS.lockSeconds))) return { skipped: "LOCKED" };
-  const started = now(); const summary = { codes: {}, processed: 0 };
+  const started = now(); const summary = { codes: {}, processed: 0, targets: {} };
   let browser = null;
   try {
     for (const { code, status } of codes) {
@@ -96,6 +116,7 @@ export async function runGiftDistribution(env, { now = () => Date.now(), launch 
       const seen = new Set(self.map(t => t.fid));
       const fromAlliances = (await loadAllianceDistributionTargets(env, code, maxPerRun - summary.processed - self.length, options.loadRoster ? { loadRoster: options.loadRoster } : {})).filter(t => !seen.has(t.fid) && seen.add(t.fid));
       let targets = [...self, ...fromAlliances];
+      summary.targets[code] = { members: self.length, alliances: fromAlliances.length };
       if (!targets.length) continue;
       browser = browser || await launch(env);
       const counts = summary.codes[code] = {};
@@ -132,5 +153,16 @@ export async function loadDistributionSummary(db) {
   ]);
   const byCode = {};
   for (const r of rows) (byCode[r.code] = byCode[r.code] || {})[r.status] = Number(r.n);
-  return { on, byCode };
+  const last = await db.prepare(`SELECT cursor, updated_at FROM ${STATE} WHERE source = 'distribution_last'`).first().catch(() => null);
+  let lastRun = null;
+  try { if (last?.cursor) lastRun = { at: Number(last.updated_at), ...JSON.parse(last.cursor) }; } catch {}
+  return { on, byCode, lastRun, history: await loadRedemptionHistory(db) };
+}
+
+// 配った履歴（新しい順）。名前は保存済みのプレイヤーデータから（無ければ ID だけ）。
+export async function loadRedemptionHistory(db, limit = 100) {
+  const { results = [] } = await db.prepare(
+    "SELECT r.code, r.governor_id, r.kingdom_id, r.status, r.err_code, r.attempts, r.requested_by, r.updated_at, p.nick_name FROM gift_redemptions r LEFT JOIN players p ON p.governor_id = r.governor_id ORDER BY r.updated_at DESC LIMIT ?"
+  ).bind(limit).all().catch(() => ({ results: [] }));
+  return results;
 }
