@@ -4,7 +4,7 @@
 // ・同盟ごとの配布：オーナー・管理者が登録した同盟（gift_alliance_targets）のメンバー表にいる全員にも配る（EagleEye を使っていない人も）。
 //   主人の決定（2026-12-03）：オーナー・管理者が使える機能（最初はオーナーだけ→同じ日に管理者も）。
 // ・管理画面のスイッチがオンのときだけ動く（最初はオフ。主人が「試しに交換」で確かめてからオンにする）。
-// ・5分ごとの cron で、1回あたり時間の上限（budgetMs）まで。終わらなかった分は次の回に続ける。同時に2つ動かない（ロック）。
+// ・5分ごとの cron で、1回あたり時間の上限（budgetMs）まで。使えるコードは同時に配る（2026-12-03）。終わらなかった分は次の回に続ける。同時に2つ動かない（ロック）。
 // ・まだ本物と確かめていない候補のコードは、まず1人だけで試す。「存在しない」「期限切れ」ならそこで止める。
 // ・同じコード・同じIDは1回だけ。成功・交換済み・ID誤り・コードが使えないは終わり。混雑・時間切れは3回まで。
 import { loadAllianceRosterIds } from "./kingdom-portal.js";
@@ -12,7 +12,7 @@ import { runRedeemBatch, recordRedemption, updateCodeStatusFromResult, openGiftP
 
 const STATE = "gift_code_feed_state";
 const STOP_CODE = new Set(["CODE_INVALID", "CODE_EXPIRED"]);
-export const DISTRIBUTION_DEFAULTS = Object.freeze({ budgetMs: 120000, maxPerRun: 500, lockSeconds: 600, maxAttempts: 3 });
+export const DISTRIBUTION_DEFAULTS = Object.freeze({ budgetMs: 120000, maxPerRun: 500, lockSeconds: 600, maxAttempts: 3, maxPages: 8 });
 
 export async function isAutoRedeemOn(db) {
   const row = await db.prepare(`SELECT cursor FROM ${STATE} WHERE source = 'auto_redeem'`).first().catch(() => null);
@@ -108,17 +108,25 @@ async function distribute(env, { now = () => Date.now(), launch = launchGiftBrow
   if (!codes.length) return { skipped: "NO_CODES" };
   if (!(await takeLock(db, nowSec(), DISTRIBUTION_DEFAULTS.lockSeconds))) return { skipped: "LOCKED" };
   const started = now(); const summary = { codes: {}, processed: 0, targets: {} };
-  let browser = null;
+  let browserP = null;
+  const browser = () => (browserP = browserP || launch(env));
   try {
+    // 配る相手を先にまとめて読む（コードごと）
+    const jobs = [];
     for (const { code, status } of codes) {
-      if (now() - started > budgetMs || summary.processed >= maxPerRun) break;
-      const self = await loadDistributionTargets(db, code, maxPerRun - summary.processed);
+      const self = await loadDistributionTargets(db, code, maxPerRun);
       const seen = new Set(self.map(t => t.fid));
-      const fromAlliances = (await loadAllianceDistributionTargets(env, code, maxPerRun - summary.processed - self.length, options.loadRoster ? { loadRoster: options.loadRoster } : {})).filter(t => !seen.has(t.fid) && seen.add(t.fid));
-      let targets = [...self, ...fromAlliances];
+      const fromAlliances = (await loadAllianceDistributionTargets(env, code, maxPerRun - self.length, options.loadRoster ? { loadRoster: options.loadRoster } : {})).filter(t => !seen.has(t.fid) && seen.add(t.fid));
       summary.targets[code] = { members: self.length, alliances: fromAlliances.length };
-      if (!targets.length) continue;
-      browser = browser || await launch(env);
+      const targets = [...self, ...fromAlliances];
+      if (targets.length) jobs.push({ code, status, targets });
+    }
+    // コードは同時に配る（主人 2026-12-03「同時に配っちゃえ。エラー出たら考えればいい」）。
+    // 開くページの数は全体で MAX_PAGES まで（コードが多いほど 1 コードあたりのページを減らす）。送る間隔はコードごと。
+    const base = { ...DEFAULT_REDEEM_OPTIONS, ...options };
+    const perCode = Math.max(1, Math.min(base.concurrency, Math.floor(DISTRIBUTION_DEFAULTS.maxPages / Math.max(1, jobs.length))));
+    const overBudget = () => now() - started > budgetMs || summary.processed >= maxPerRun * Math.max(1, jobs.length);
+    await Promise.all(jobs.map(async ({ code, status, targets }) => {
       const counts = summary.codes[code] = {};
       let stopCode = false;
       const onResult = async (item, r) => {
@@ -128,17 +136,17 @@ async function distribute(env, { now = () => Date.now(), launch = launchGiftBrow
         await updateCodeStatusFromResult(db, code, r.status, nowSec());
         if (STOP_CODE.has(r.status)) stopCode = true;
       };
-      const run = items => runRedeemBatch({ openPage: () => openGiftPage(browser), items, options: { ...DEFAULT_REDEEM_OPTIONS, ...options }, onResult, shouldStop: () => stopCode || now() - started > budgetMs, now, ...(sleep ? { sleep } : {}) });
+      const run = items => runRedeemBatch({ openPage: async () => openGiftPage(await browser()), items, options: { ...base, concurrency: perCode }, onResult, shouldStop: () => stopCode || overBudget(), now, ...(sleep ? { sleep } : {}) });
       // 候補のコードは1人だけで試してから
       if (status === "CANDIDATE") {
         await run(targets.slice(0, 1));
-        if ((await codeStatus(db, code)) !== "ACTIVE") continue;
+        if ((await codeStatus(db, code)) !== "ACTIVE") return;
         targets = targets.slice(1);
       }
       if (targets.length) await run(targets);
-    }
+    }));
   } finally {
-    if (browser) try { await browser.close(); } catch {}
+    if (browserP) try { await (await browserP).close(); } catch {}
     await releaseLock(db, nowSec());
   }
   if (summary.processed) console.log("gift_distribution", JSON.stringify(summary));

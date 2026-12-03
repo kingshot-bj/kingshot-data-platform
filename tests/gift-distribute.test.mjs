@@ -211,3 +211,19 @@ test("最後に動いた回の結果と配布の履歴を管理画面に出す�
   assert.match(describeLastRun({ at: T0, error: "x" }), /エラーで止まりました（x）/);
   assert.match(describeLastRun({ at: T0, skipped: "NO_CODES" }), /配れるコードがない/);
 });
+
+test("使えるコードは同時に配る。ページの数は全体で上限まで（2026-12-03「同時に配っちゃえ」）", async () => {
+  const db = d1(); seed(db); addCode(db, "AAA111", "ACTIVE"); addCode(db, "BBB222", "ACTIVE"); addCode(db, "CCC333", "CANDIDATE");
+  await setAutoRedeem(db, true, T0);
+  const log = []; let open = 0, maxOpen = 0, launched = 0;
+  const inner = fakeLaunch(() => ({ code: 0, msg: "SUCCESS" }), log);
+  const launch = async () => { launched++; const b = await inner(); const np = b.newPage.bind(b);
+    b.newPage = async () => { const p = await np(); open++; maxOpen = Math.max(maxOpen, open); const c = p.close; p.close = async () => { open--; return c(); }; return p; }; return b; };
+  const r = await runGiftDistribution({ DB: db }, { ...fast, launch });
+  assert.equal(launched, 1, "ブラウザは1つ");
+  assert.deepEqual(Object.keys(r.codes).sort(), ["AAA111", "BBB222", "CCC333"]);
+  for (const c of ["AAA111", "BBB222", "CCC333"]) assert.deepEqual(r.codes[c], { SUCCESS: 5 });
+  assert.ok(maxOpen <= 8, `開いたページ ${maxOpen}`);
+  // 同時に進んでいる：最初の数件に 2 つ以上のコードが混ざる
+  assert.ok(new Set(log.slice(0, 4).map(x => x[2])).size >= 2);
+});
