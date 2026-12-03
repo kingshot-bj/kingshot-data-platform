@@ -1,0 +1,9 @@
+{
+  "name": "kingshot-data-platform",
+  "private": true,
+  "type": "module",
+  "description": "EagleEye (Cloudflare Worker). Dependencies are only what the Worker bundles.",
+  "dependencies": {
+    "@cloudflare/puppeteer": "2.0.1"
+  }
+}

@@ -25,6 +25,8 @@
     "GOOGLE_DRIVE_OAUTH_REDIRECT_URI": "https://eagleeye-ks.com/api/admin/google-drive/callback",
     "GOOGLE_DRIVE_FOLDER_ID": "1w34yYvP7FswaOsDn1u4BD0jQtNrhmJXE"
   },
+  // ギフトコードの交換：公式の交換センターをブラウザで操作する（Cloudflare Browser Run・gift-redeem.js・Issue #451）
+  "browser": { "binding": "BROWSER" },
   "d1_databases": [
     {
       "binding": "DB",
