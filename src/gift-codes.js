@@ -236,7 +236,23 @@ export function renderGiftCodesPage(codes, { origin = "", now = Math.floor(Date.
 const STATUS_JA = { SUCCESS: "成功", ALREADY: "交換済み", USER_ERROR: "ID誤り", CODE_INVALID: "コード無効", CODE_EXPIRED: "期限切れ", BUSY: "混雑", TIMEOUT: "時間切れ", UNKNOWN: "不明", PENDING: "待ち" };
 const CODE_STATUS_JA = { CANDIDATE: ["未確認", "warn"], ACTIVE: ["使える", "ok"], DISABLED: ["止めた", "off"], EXPIRED: ["期限切れ", "off"], INVALID: ["無効", "off"] };
 // スマホで見る前提（主人 2026-12-03「この画面見にくすぎやろ」）：表をやめて 1 コード 1 枚のカードにし、入力欄は横幅いっぱいに並べる。
+const SKIP_JA = { NO_CODES: "配れるコードがない（未確認か使えるで、期限内のもの）", LOCKED: "前の回がまだ動いていた", NOT_CONFIGURED: "ブラウザ（BROWSER）の設定がない" };
+// 最後に動いた回の結果を、主人が読める文にする（なぜ配られていないかが分かるように）
+export function describeLastRun(r, { anyHistory = false } = {}) {
+  if (!r) return "まだ一度も動いていません（オンにしてから最初の 5 分を待つか、cron が動いていない）";
+  const when = fmtDateTime(r.at);
+  if (r.error) return `${when}：エラーで止まりました（${r.error}）`;
+  if (r.skipped) return `${when}：配りませんでした — ${SKIP_JA[r.skipped] || r.skipped}`;
+  const done = Object.entries(r.codes || {}).map(([c, n]) => `${c}（${Object.entries(n).map(([k, v]) => `${STATUS_JA[k] || k} ${v}`).join("・")}）`);
+  if (done.length) return `${when}：${r.processed || 0} 件交換 — ${done.join("、")}`;
+  const t = Object.entries(r.targets || {});
+  if (t.length && t.every(([, x]) => !x.members && !x.alliances) && !anyHistory) return `${when}：配る相手がいません（ADVANCED 以上で領主IDを登録した会員も、登録した同盟のメンバー表も 0 人。同盟はメンバー表が保存されている必要があります）`;
+  return `${when}：今回は配る分がありませんでした（配れる相手には配り終わっています）`;
+}
 export function renderAdminGiftCodesPage(codes, summary = { on: false, byCode: {} }, { canManageAlliances = false, alliances = [] } = {}) {
+  const history = summary.history || [];
+  const histRows = history.map(h => `<li data-code="${esc(h.code)}" data-st="${esc(h.status)}"><span class="h-when">${esc(fmtDateTime(h.updated_at))}</span><b>${esc(h.code)}</b><span class="badge ${h.status === "SUCCESS" || h.status === "ALREADY" ? "ok" : h.status === "PENDING" || h.status === "BUSY" || h.status === "TIMEOUT" ? "warn" : "off"}">${esc(STATUS_JA[h.status] || h.status)}</span><span class="h-who">${esc(h.nick_name || "")} <small>${esc(h.governor_id)}${h.kingdom_id ? ` ・ 王国 ${esc(h.kingdom_id)}` : ""}${String(h.requested_by || "").startsWith("alliance:") ? ` ・ 同盟 ${esc(String(h.requested_by).split(":")[2] || "")}` : ""}${h.attempts > 1 ? ` ・ ${esc(h.attempts)} 回目` : ""}</small></span></li>`).join("");
+  const histCodes = [...new Set(history.map(h => h.code))];
   const dist = code => Object.entries((summary.byCode || {})[code] || {}).map(([k, n]) => `${STATUS_JA[k] || k} ${n}`).join("・");
   const badge = st => { const [ja, tone] = CODE_STATUS_JA[st] || [st, "off"]; return `<span class="badge ${tone}">${esc(ja)}</span>`; };
   const cards = codes.map(c => {
@@ -260,16 +276,23 @@ li.code{border:1px solid var(--ee-border-soft,#334155);border-radius:12px;paddin
 .badge{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid currentColor}.badge.ok{color:var(--ee-success,#4ade80)}.badge.warn{color:var(--ee-gold,#fbbf24)}.badge.off{color:var(--ee-subtext,#94a3b8)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0;font-size:13px}dt{color:var(--ee-subtext,#94a3b8)}dd{margin:0;word-break:break-all}
 pre{white-space:pre-wrap;word-break:break-all;font-size:12px}
+select{font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--ee-border,#334155);background:transparent;color:inherit;flex:1 1 140px}
+ul.hist{list-style:none;padding:0;margin:10px 0 0}ul.hist li{display:grid;grid-template-columns:auto auto 1fr;justify-items:start;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--ee-border-soft,#334155);font-size:14px;align-items:center}
+.h-when{color:var(--ee-subtext,#94a3b8);font-size:12px;grid-column:1/-1}.h-who{grid-column:1/-1;font-size:13px;word-break:break-all}.h-who small{color:var(--ee-subtext,#94a3b8)}
 </style></head><body><main class="wrap"><p><a href="/admin">← 管理画面</a></p><h1>ギフトコード</h1>
 <p class="msg">公式 Discord（EagleEye Support の #ギフコ に転送）を5分ごと、2つの公開リスト（kingshot.net・kingshotmastery.com）を30分ごとに確認しています。</p>
 <section class="card"><h2>自動配布</h2>
 <p class="state">いまの状態：<b id="autoState" class="${summary.on ? "on" : ""}">${summary.on ? "オン" : "オフ"}</b></p>
 <p class="msg">オンにすると、5分ごとに、領主IDを登録している ADVANCED 以上の会員と、下の同盟のメンバー全員へ、使えるコードを公式の交換センターで交換します（1秒に5件ぶん・1回あたり約2分まで）。まだ確かめていないコードは、まず1人で試してから配ります。</p>
+<p class="msg"><b>最後に動いた回：</b>${esc(describeLastRun(summary.lastRun, { anyHistory: history.length > 0 }))}</p>
 <button id="autoBtn" class="${summary.on ? "danger" : "primary"}" data-a="${summary.on ? "auto-off" : "auto-on"}">${summary.on ? "オフにする" : "オンにする"}</button></section>
 <section class="card"><h2>コード（${codes.length}）</h2>
 <p class="msg">リストより早く知ったコードは、ここから足せます。</p>
 <div class="row"><input id="code" placeholder="コード（例：ABC123）" maxlength="32" autocapitalize="characters"><button id="add" class="primary">足す</button></div><p id="msg" class="msg"></p>
 <ul class="codes">${cards || '<li class="msg">まだありません</li>'}</ul></section>
+<section class="card"><h2>配布の履歴</h2>
+<p class="msg">新しい順に最大 100 件。1人・1コードにつき最後の結果を出します。</p>
+${history.length ? `<div class="row"><select id="hcode"><option value="">すべてのコード</option>${histCodes.map(c => `<option>${esc(c)}</option>`).join("")}</select><select id="hst"><option value="">すべての結果</option><option value="SUCCESS">成功</option><option value="ALREADY">交換済み</option><option value="NG">うまくいかなかった</option></select></div><ul class="hist">${histRows}</ul>` : '<p class="msg">まだ1件も配っていません。理由は「自動配布」の「最後に動いた回」を見てください。</p>'}</section>
 <section class="card"><h2>同盟ごとの配布</h2>
 <p class="msg">登録した同盟は、保存済みのメンバー表にいる全員（EagleEye を使っていない人も）に配ります。同盟はタグ（例：Pen）か同盟IDで指定します。追加・削除はオーナー・管理者ができます。</p>
 <ul class="al">${alliances.length ? alliances.map(a => `<li><span>王国 ${esc(a.kid)} ・ <b>${esc(a.alliance)}</b></span>${canManageAlliances ? ` <button class="danger" data-al="remove" data-kid="${esc(a.kid)}" data-tag="${esc(a.alliance)}">外す</button>` : ""}</li>`).join("") : '<li class="msg">まだありません</li>'}</ul>
@@ -287,5 +310,6 @@ var aadd=document.getElementById("aadd");if(aadd)aadd.onclick=function(){al("add
 document.querySelectorAll("button[data-al]").forEach(function(b){b.onclick=function(){if(confirm("この同盟への配布をやめますか？"))al("remove",b.dataset.kid,b.dataset.tag)}});
 document.getElementById("tgo").onclick=function(){var r=document.getElementById("tres");r.textContent="交換中…（ブラウザを開くので10〜20秒かかります）";fetch("/api/admin/gift-codes",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({action:"test-redeem",code:document.getElementById("tcode").value,fid:document.getElementById("tfid").value,kid:document.getElementById("tkid").value})}).then(function(x){return x.json()}).then(function(d){r.textContent=JSON.stringify(d,null,2)}).catch(function(e){r.textContent="失敗："+e})};
 document.getElementById("add").onclick=function(){call("add",document.getElementById("code").value).then(function(d){if(d.ok)location.reload();else document.getElementById("msg").textContent="失敗："+(d.error||"")})};
+var hc=document.getElementById("hcode"),hs=document.getElementById("hst");function hf(){var c=hc.value,t=hs.value;document.querySelectorAll("ul.hist li").forEach(function(li){var st=li.dataset.st,ok=(!c||li.dataset.code===c)&&(!t||(t==="NG"?st!=="SUCCESS"&&st!=="ALREADY":st===t));li.style.display=ok?"":"none"})}if(hc){hc.onchange=hf;hs.onchange=hf}
 document.querySelectorAll("button[data-c][data-a]").forEach(function(b){b.onclick=function(){call(b.dataset.a,b.dataset.c).then(function(d){if(d.ok)location.reload();else alert("失敗："+(d.error||""))})}});</script></main></body></html>`;
 }
