@@ -12,6 +12,8 @@
     "PUBLIC_ORIGIN": "https://eagleeye-ks.com",
     "LEGACY_REDIRECT": "301",
     "ADSENSE_PUBLISHER_ID": "pub-5575661392086210",
+    // ギフトコード：公式 Discord の #giveaway-n-code などをフォローして転送している EagleEye Support の #ギフコ（Issue #451）
+    "GIFT_CODE_DISCORD_CHANNEL_ID": "1577962284729237575",
     "DISCORD_CLIENT_ID": "1554817307988205618",
     "DISCORD_REDIRECT_URI": "https://eagleeye-ks.com/api/auth/callback",
     "CLOUDFLARE_ACCOUNT_ID": "991e65e37de26f2e996fe296ab0d1a3a",
