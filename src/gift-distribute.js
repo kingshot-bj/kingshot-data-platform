@@ -12,7 +12,10 @@ import { runRedeemBatch, recordRedemption, updateCodeStatusFromResult, openGiftP
 
 const STATE = "gift_code_feed_state";
 const STOP_CODE = new Set(["CODE_INVALID", "CODE_EXPIRED"]);
-export const DISTRIBUTION_DEFAULTS = Object.freeze({ budgetMs: 120000, maxPerRun: 500, lockSeconds: 600, maxAttempts: 3, maxPages: 8 });
+export const DISTRIBUTION_DEFAULTS = Object.freeze({ budgetMs: 120000, maxPerRun: 500, lockSeconds: 600, maxAttempts: 3, retryAfterSeconds: 3600, maxRounds: 3 });
+// 混雑・時間切れ・不明で 1 回の配布で maxAttempts 回うまくいかなかった人は、retryAfterSeconds たってから次の回でやり直す（合計 maxAttempts×maxRounds 回まで）。
+// 以前は 3 回でずっと配らなくなっていた（2026-12-03、主人の KS27TGS が時間切れのまま止まった）。
+const UNFINISHED = "r.status IN ('BUSY', 'TIMEOUT', 'PENDING', 'UNKNOWN') AND r.attempts < ? AND (r.attempts % ? <> 0 OR r.updated_at <= ?)";
 
 export async function isAutoRedeemOn(db) {
   const row = await db.prepare(`SELECT cursor FROM ${STATE} WHERE source = 'auto_redeem'`).first().catch(() => null);
@@ -32,12 +35,12 @@ async function releaseLock(db, now) {
 }
 
 // 配る相手：ADVANCED 以上の登録者のうち、このコードがまだ終わっていない人。王国は EagleEye の最新（players.kid）を優先。
-export async function loadDistributionTargets(db, code, limit, maxAttempts = DISTRIBUTION_DEFAULTS.maxAttempts) {
+export async function loadDistributionTargets(db, code, limit, maxAttempts = DISTRIBUTION_DEFAULTS.maxAttempts, now = Math.floor(Date.now() / 1000)) {
   const { results = [] } = await db.prepare(
     "SELECT l.governor_id AS fid, COALESCE(p.kid, l.kingdom_id) AS kid FROM user_player_links l JOIN users u ON u.user_id = l.user_id LEFT JOIN players p ON p.governor_id = l.governor_id " +
     "WHERE l.status = 'ACTIVE' AND u.status = 'ACTIVE' AND u.role IN ('ADVANCED', 'VIP', 'ADMIN', 'OWNER') AND COALESCE(p.kid, l.kingdom_id) IS NOT NULL AND NOT EXISTS (SELECT 1 FROM gift_redemptions r WHERE r.code = ? AND r.governor_id = l.governor_id " +
-    "AND (r.status NOT IN ('BUSY', 'TIMEOUT', 'PENDING', 'UNKNOWN') OR r.attempts >= ?)) GROUP BY l.governor_id ORDER BY MIN(l.created_at) LIMIT ?"
-  ).bind(code, maxAttempts, limit).all();
+    "AND NOT (" + UNFINISHED + ")) GROUP BY l.governor_id ORDER BY MIN(l.created_at) LIMIT ?"
+  ).bind(code, maxAttempts * DISTRIBUTION_DEFAULTS.maxRounds, maxAttempts, now - DISTRIBUTION_DEFAULTS.retryAfterSeconds, limit).all();
   return results.map(r => ({ fid: String(r.fid), kid: String(r.kid), code, requestedBy: "self" }));
 }
 
@@ -55,14 +58,14 @@ export async function setAllianceTarget(db, { kid, alliance, enabled, userId }, 
 }
 
 // 同盟のメンバー（保存済みのメンバー表）のうち、このコードがまだ終わっていない人。
-export async function loadAllianceDistributionTargets(env, code, limit, { loadRoster = loadAllianceRosterIds, maxAttempts = DISTRIBUTION_DEFAULTS.maxAttempts } = {}) {
+export async function loadAllianceDistributionTargets(env, code, limit, { loadRoster = loadAllianceRosterIds, maxAttempts = DISTRIBUTION_DEFAULTS.maxAttempts, now = Math.floor(Date.now() / 1000) } = {}) {
   const out = [];
   for (const t of await listAllianceTargets(env.DB)) {
     if (!t.enabled || out.length >= limit) continue;
     const { ids = [] } = await loadRoster(env, t.kid, t.alliance).catch(() => ({ ids: [] }));
     for (let i = 0; i < ids.length && out.length < limit; i += 90) {
       const chunk = ids.slice(i, i + 90).map(String);
-      const { results = [] } = await env.DB.prepare(`SELECT governor_id FROM gift_redemptions WHERE code = ? AND governor_id IN (${chunk.map(() => "?").join(",")}) AND (status NOT IN ('BUSY', 'TIMEOUT', 'PENDING', 'UNKNOWN') OR attempts >= ?)`).bind(code, ...chunk, maxAttempts).all();
+      const { results = [] } = await env.DB.prepare(`SELECT governor_id FROM gift_redemptions r WHERE code = ? AND governor_id IN (${chunk.map(() => "?").join(",")}) AND NOT (${UNFINISHED})`).bind(code, ...chunk, maxAttempts * DISTRIBUTION_DEFAULTS.maxRounds, maxAttempts, now - DISTRIBUTION_DEFAULTS.retryAfterSeconds).all();
       const done = new Set(results.map(r => String(r.governor_id)));
       for (const fid of chunk) if (!done.has(fid) && out.length < limit) out.push({ fid, kid: String(t.kid), code, requestedBy: `alliance:${t.kid}:${t.alliance}` });
     }
@@ -114,37 +117,40 @@ async function distribute(env, { now = () => Date.now(), launch = launchGiftBrow
     // 配る相手を先にまとめて読む（コードごと）
     const jobs = [];
     for (const { code, status } of codes) {
-      const self = await loadDistributionTargets(db, code, maxPerRun);
+      const self = await loadDistributionTargets(db, code, maxPerRun, DISTRIBUTION_DEFAULTS.maxAttempts, nowSec());
       const seen = new Set(self.map(t => t.fid));
-      const fromAlliances = (await loadAllianceDistributionTargets(env, code, maxPerRun - self.length, options.loadRoster ? { loadRoster: options.loadRoster } : {})).filter(t => !seen.has(t.fid) && seen.add(t.fid));
+      const fromAlliances = (await loadAllianceDistributionTargets(env, code, maxPerRun - self.length, { ...(options.loadRoster ? { loadRoster: options.loadRoster } : {}), now: nowSec() })).filter(t => !seen.has(t.fid) && seen.add(t.fid));
       summary.targets[code] = { members: self.length, alliances: fromAlliances.length };
       const targets = [...self, ...fromAlliances];
       if (targets.length) jobs.push({ code, status, targets });
     }
-    // コードは同時に配る（主人 2026-12-03「同時に配っちゃえ。エラー出たら考えればいい」）。
-    // 開くページの数は全体で MAX_PAGES まで（コードが多いほど 1 コードあたりのページを減らす）。送る間隔はコードごと。
+    // コードは同時に配る（主人 2026-12-03「同時に配っちゃえ」）。ただし公式へ同時に送る数は 1 コードずつのときと同じにする：
+    // ページを 8 枚開いた日（#460）は時間切れ・不明が出た。→ 全コードを 1 つの列に交互に並べ、ページ 4 枚・送る間隔は全体で共通。
     const base = { ...DEFAULT_REDEEM_OPTIONS, ...options };
-    const perCode = Math.max(1, Math.min(base.concurrency, Math.floor(DISTRIBUTION_DEFAULTS.maxPages / Math.max(1, jobs.length))));
+    const stopped = new Set();
+    const onResult = async (item, r) => {
+      summary.processed++;
+      const counts = summary.codes[item.code] = summary.codes[item.code] || {};
+      counts[r.status] = (counts[r.status] || 0) + 1;
+      await recordRedemption(db, item, r, item.attempts, nowSec());
+      await updateCodeStatusFromResult(db, item.code, r.status, nowSec());
+      if (STOP_CODE.has(r.status)) stopped.add(item.code);
+    };
     const overBudget = () => now() - started > budgetMs || summary.processed >= maxPerRun * Math.max(1, jobs.length);
-    await Promise.all(jobs.map(async ({ code, status, targets }) => {
-      const counts = summary.codes[code] = {};
-      let stopCode = false;
-      const onResult = async (item, r) => {
-        summary.processed++;
-        counts[r.status] = (counts[r.status] || 0) + 1;
-        await recordRedemption(db, item, r, item.attempts, nowSec());
-        await updateCodeStatusFromResult(db, code, r.status, nowSec());
-        if (STOP_CODE.has(r.status)) stopCode = true;
-      };
-      const run = items => runRedeemBatch({ openPage: async () => openGiftPage(await browser()), items, options: { ...base, concurrency: perCode }, onResult, shouldStop: () => stopCode || overBudget(), now, ...(sleep ? { sleep } : {}) });
-      // 候補のコードは1人だけで試してから
-      if (status === "CANDIDATE") {
-        await run(targets.slice(0, 1));
-        if ((await codeStatus(db, code)) !== "ACTIVE") return;
-        targets = targets.slice(1);
-      }
-      if (targets.length) await run(targets);
-    }));
+    const run = items => items.length ? runRedeemBatch({ openPage: async () => openGiftPage(await browser()), items, options: base, onResult, skip: item => stopped.has(item.code), shouldStop: overBudget, now, ...(sleep ? { sleep } : {}) }) : null;
+    // 候補のコードは 1 人だけで試してから（候補どうしは同時に）
+    await run(jobs.filter(j => j.status === "CANDIDATE").map(j => j.targets[0]));
+    const rest = [];
+    for (const j of jobs) {
+      if (j.status === "CANDIDATE") {
+        if ((await codeStatus(db, j.code)) !== "ACTIVE") continue;
+        rest.push(j.targets.slice(1));
+      } else rest.push(j.targets);
+    }
+    // 交互に並べる（A1, B1, C1, A2, B2, …）
+    const mixed = [];
+    for (let i = 0; rest.some(t => i < t.length); i++) for (const t of rest) if (i < t.length) mixed.push(t[i]);
+    await run(mixed);
   } finally {
     if (browserP) try { await (await browserP).close(); } catch {}
     await releaseLock(db, nowSec());
@@ -170,7 +176,7 @@ export async function loadDistributionSummary(db) {
 // 配った履歴（新しい順）。名前は保存済みのプレイヤーデータから（無ければ ID だけ）。
 export async function loadRedemptionHistory(db, limit = 100) {
   const { results = [] } = await db.prepare(
-    "SELECT r.code, r.governor_id, r.kingdom_id, r.status, r.err_code, r.attempts, r.requested_by, r.updated_at, p.nick_name FROM gift_redemptions r LEFT JOIN players p ON p.governor_id = r.governor_id ORDER BY r.updated_at DESC LIMIT ?"
+    "SELECT r.code, r.governor_id, r.kingdom_id, r.status, r.err_code, r.msg, r.attempts, r.requested_by, r.updated_at, p.nick_name FROM gift_redemptions r LEFT JOIN players p ON p.governor_id = r.governor_id ORDER BY r.updated_at DESC LIMIT ?"
   ).bind(limit).all().catch(() => ({ results: [] }));
   return results;
 }

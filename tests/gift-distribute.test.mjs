@@ -74,8 +74,13 @@ test("配る相手：ADVANCED 以上の登録者（BASIC・止められた会員
   db.raw.prepare("INSERT INTO gift_redemptions (code, governor_id, kingdom_id, status, attempts, updated_at) VALUES ('ABC123', '222000003', 1524, 'SUCCESS', 1, 1)").run();
   db.raw.prepare("INSERT INTO gift_redemptions (code, governor_id, kingdom_id, status, attempts, updated_at) VALUES ('ABC123', '222000004', 1524, 'BUSY', 1, 1)").run();
   db.raw.prepare("INSERT INTO gift_redemptions (code, governor_id, kingdom_id, status, attempts, updated_at) VALUES ('ABC123', '222000005', 1524, 'TIMEOUT', 3, 1)").run();
-  const t = await loadDistributionTargets(db, "ABC123", 100);
+  const t = await loadDistributionTargets(db, "ABC123", 100, 3, 100);
   assert.deepEqual(t.map(x => [x.fid, x.kid]), [["222000001", "1524"], ["222000002", "1530"], ["222000004", "1524"]]);
+  // 3 回時間切れの人も、1 時間たてばやり直す（ずっと配らないままにしない）。合計 9 回まで
+  const later = await loadDistributionTargets(db, "ABC123", 100, 3, 1 + 3600);
+  assert.deepEqual(later.map(x => x.fid), ["222000001", "222000002", "222000004", "222000005"]);
+  db.raw.prepare("UPDATE gift_redemptions SET attempts = 9 WHERE governor_id = '222000005'").run();
+  assert.ok(!(await loadDistributionTargets(db, "ABC123", 100, 3, 99999)).some(x => x.fid === "222000005"));
 });
 
 test("候補のコード：1人で試して本物なら全員へ。成功・交換済みを記録し、コードは ACTIVE に", async () => {
@@ -207,12 +212,13 @@ test("最後に動いた回の結果と配布の履歴を管理画面に出す�
   await setAutoRedeem(db, false, T0);
   await runGiftDistribution({ DB: db }, fast);
   assert.match(describeLastRun((await loadDistributionSummary(db)).lastRun), /BROWSER_DOWN/);
+  assert.match(renderAdminGiftCodesPage([], { on: true, byCode: {}, history: [{ code: "X1", governor_id: "1", status: "UNKNOWN", err_code: null, msg: "SIGN ERROR", attempts: 1, updated_at: T0 }] }), /公式の返事：SIGN ERROR/); // 不明の中身が分かるように
   assert.match(describeLastRun(null), /まだ一度も動いていません/);
   assert.match(describeLastRun({ at: T0, error: "x" }), /エラーで止まりました（x）/);
   assert.match(describeLastRun({ at: T0, skipped: "NO_CODES" }), /配れるコードがない/);
 });
 
-test("使えるコードは同時に配る。ページの数は全体で上限まで（2026-12-03「同時に配っちゃえ」）", async () => {
+test("使えるコードは同時に配る（交互に並べる）。ページは 4 枚・間隔は全体で共通（2026-12-03「同時に配っちゃえ」・8 枚では時間切れが出た）", async () => {
   const db = d1(); seed(db); addCode(db, "AAA111", "ACTIVE"); addCode(db, "BBB222", "ACTIVE"); addCode(db, "CCC333", "CANDIDATE");
   await setAutoRedeem(db, true, T0);
   const log = []; let open = 0, maxOpen = 0, launched = 0;
@@ -223,7 +229,7 @@ test("使えるコードは同時に配る。ページの数は全体で上限�
   assert.equal(launched, 1, "ブラウザは1つ");
   assert.deepEqual(Object.keys(r.codes).sort(), ["AAA111", "BBB222", "CCC333"]);
   for (const c of ["AAA111", "BBB222", "CCC333"]) assert.deepEqual(r.codes[c], { SUCCESS: 5 });
-  assert.ok(maxOpen <= 8, `開いたページ ${maxOpen}`);
+  assert.ok(maxOpen <= 4, `開いたページ ${maxOpen}`); // 公式へ同時に送る数は 1 コードずつのときと同じ（4 枚）
   // 同時に進んでいる：最初の数件に 2 つ以上のコードが混ざる
   assert.ok(new Set(log.slice(0, 4).map(x => x[2])).size >= 2);
 });

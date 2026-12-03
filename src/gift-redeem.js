@@ -86,7 +86,7 @@ export async function redeemOnPage(page, { fid, kid, code }, { responseTimeoutMs
 
 // 何人ぶんかを、ページを concurrency 枚開いて続けて交換する。送り始めの間隔は全体で minIntervalMs 以上。
 // 混雑・時間切れが出たら間隔を倍に（maxIntervalMs まで）して後でやり直す。普通の返事が20回続いたら間隔を半分に戻す。
-export async function runRedeemBatch({ openPage, items, options = {}, onResult = async () => {}, shouldStop = () => false, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
+export async function runRedeemBatch({ openPage, items, options = {}, onResult = async () => {}, shouldStop = () => false, skip = () => false, now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   const o = { ...DEFAULT_REDEEM_OPTIONS, ...options };
   const queue = items.map(x => ({ ...x, attempts: 0 }));
   let interval = o.minIntervalMs, nextAt = 0, calm = 0;
@@ -100,6 +100,7 @@ export async function runRedeemBatch({ openPage, items, options = {}, onResult =
     let page = null;
     while (queue.length && !shouldStop()) {
       const item = queue.shift();
+      if (skip(item)) continue; // そのコードは止まった（存在しない・期限切れ）
       if (!page) page = await openPage();
       await take();
       item.attempts++;
