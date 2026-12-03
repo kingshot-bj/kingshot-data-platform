@@ -11,6 +11,7 @@ import { RANKING_BOARD_LABELS } from "./kingdom-terminology.js";
 import { renderHeroCatalogPage } from "./hero-catalog-page.js";
 import { renderPetCatalogPage } from "./pet-catalog.js";
 import { testRedeemOne } from "./gift-redeem.js";
+import { runGiftDistribution, setAutoRedeem, loadDistributionSummary, listAllianceTargets, setAllianceTarget } from "./gift-distribute.js";
 import { normalizeGiftCode, runGiftCodeDiscovery, listPublicGiftCodes, listAllGiftCodes, adminGiftCodeAction, renderGiftCodesPage, renderAdminGiftCodesPage } from "./gift-codes.js";
 import { renderMasterCatalogPage } from "./master-catalog.js";
 import { renderPrivacyPolicyPage, renderTermsPage, renderAboutPage } from "./legal-pages.js";
@@ -4943,7 +4944,7 @@ const worker = {
       if (url.pathname === "/master-catalog") return await servePublicCached(request, executionContext, async () => eagleEyeHtmlResponse(renderMasterCatalogPage({ origin: publicOrigin(request, env) })), PUBLIC_CACHE_TTL.static);
       // ギフトコード（Issue #451）：公開の一覧（30分キャッシュ）と、OWNER・ADMIN の管理。
       if (url.pathname === "/gift-codes") return await servePublicCached(request, executionContext, async () => eagleEyeHtmlResponse(renderGiftCodesPage(env.DB ? await listPublicGiftCodes(env.DB).catch(() => []) : [], { origin: publicOrigin(request, env) })), 1800);
-      if (url.pathname === "/admin/gift-codes") { const guard = await requireAdmin(request, env); if (guard.error) return guard.error; return eagleEyeHtmlResponse(renderAdminGiftCodesPage(await listAllGiftCodes(env.DB))); }
+      if (url.pathname === "/admin/gift-codes") { const guard = await requireAdmin(request, env); if (guard.error) return guard.error; return eagleEyeHtmlResponse(renderAdminGiftCodesPage(await listAllGiftCodes(env.DB), await loadDistributionSummary(env.DB), { canManageAlliances: guard.auth.role === "OWNER" || guard.auth.role === "ADMIN", alliances: await listAllianceTargets(env.DB) })); }
       if (url.pathname === "/api/admin/gift-codes") {
         const guard = await requireAdmin(request, env);
         if (guard.error) return guard.error;
@@ -4962,6 +4963,18 @@ const worker = {
           } catch (error) {
             return json({ ok: false, error: String(error?.message || error).slice(0, 200) }, 502);
           }
+        }
+        // 同盟ごとの配布：OWNER・ADMIN（requireAdmin で確認済み・主人の決定 2026-12-03）
+        if (payload.action === "alliance-add" || payload.action === "alliance-remove") {
+          if (guard.auth.role !== "OWNER" && guard.auth.role !== "ADMIN") return json({ ok: false, error: "ADMIN_REQUIRED" }, 403);
+          const r = await setAllianceTarget(env.DB, { kid: payload.kid, alliance: payload.alliance, enabled: payload.action === "alliance-add", userId: guard.auth.user_id });
+          if (r.ok) await writeOwnerAuditLog(env, guard.auth, "GIFT_ALLIANCE_" + (payload.action === "alliance-add" ? "ADD" : "REMOVE"), null, null, { kid: r.kid, alliance: r.alliance }).catch(() => {});
+          return json(r, r.ok ? 200 : r.status || 400);
+        }
+        if (payload.action === "auto-on" || payload.action === "auto-off") {
+          await setAutoRedeem(env.DB, payload.action === "auto-on");
+          await writeOwnerAuditLog(env, guard.auth, "GIFT_AUTO_REDEEM_" + (payload.action === "auto-on" ? "ON" : "OFF"), null, null, {}).catch(() => {});
+          return json({ ok: true, on: payload.action === "auto-on" });
         }
         const r = await adminGiftCodeAction(env.DB, { action: payload.action, code: payload.code, userId: guard.auth.user_id });
         if (r.ok) await writeOwnerAuditLog(env, guard.auth, "GIFT_CODE_" + String(payload.action || "").toUpperCase(), null, null, { code: r.code }).catch(() => {});
@@ -5402,6 +5415,8 @@ const worker = {
     } catch (error) {
       console.error("gift_code_discovery_failed", error?.message || error);
     }
+    // ギフトコードの自動配布（管理画面のスイッチがオンのときだけ・1回あたり約2分まで・gift-distribute.js）。ほかの cron を待たせないよう裏で動かす
+    executionContext.waitUntil(runGiftDistribution(env).catch(error => console.error("gift_distribution_failed", error?.message || error)));
     try {
       await runSwordlandEventsRefresh(env);
     } catch (error) {
