@@ -10533,6 +10533,11 @@ const OWNER_MENU_GROUPS = Object.freeze([
         "href": "/owner/social",
         "title": "SNS投稿セット",
         "note": "毎週の画像・ショート動画・投稿文と自動投稿の結果"
+      },
+      {
+        "href": "/admin/gift-codes",
+        "title": "ギフトコード",
+        "note": "見つけたコード・試しに交換・自動配布のオン/オフ・同盟ごとの配布"
       }
     ]
   },
