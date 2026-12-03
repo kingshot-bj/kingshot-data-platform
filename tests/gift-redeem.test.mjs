@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { classifyGiftResult, redeemOnPage, runRedeemBatch, recordRedemption, updateCodeStatusFromResult, testRedeemOne } from "../src/gift-redeem.js";
+import { classifyGiftResult, openGiftPage, redeemOnPage, runRedeemBatch, recordRedemption, updateCodeStatusFromResult, testRedeemOne } from "../src/gift-redeem.js";
 
 test("公式の返事の分類（確認済みの番号と、文言での判定）", () => {
   assert.equal(classifyGiftResult({ code: 1, err_code: 40014, msg: "CDK NOT FOUND." }), "CODE_INVALID");
@@ -107,4 +107,22 @@ test("つなぎ：Browser Run・依存パッケージ・ワークフロー・mig
   const api = index.slice(index.indexOf('if (url.pathname === "/api/admin/gift-codes")'));
   assert.ok(api.indexOf("requireAdmin") < api.indexOf('payload.action === "test-redeem"'));
   assert.ok(api.indexOf("isSameOriginRequest") < api.indexOf('payload.action === "test-redeem"'));
+});
+
+test("英語の表示で開いても交換できる。開く前にブラウザの言語を日本語にする（2026-12-03 の自動配布の停止）", async () => {
+  // 英語のページ：日本語の表示名の欄はない
+  const en = fakePage(f => ({ code: 0, msg: "SUCCESS", got: [f['input[placeholder="Player ID"]'], f['input[placeholder="Kingdom"]'], f['input[placeholder*="Gift Code"]']] }));
+  const ja$eval = en.$eval;
+  en.$eval = async (sel, fn, v) => { if (/プレイヤーID|王国|交換コード/.test(sel)) throw new Error(`failed to find element matching selector "${sel}"`); return ja$eval(sel, fn, v); };
+  const r = await redeemOnPage(en, { fid: "222916605", kid: "1524", code: "ABC123" });
+  assert.equal(r.status, "SUCCESS");
+  assert.deepEqual(en.fields, { 'input[placeholder="Kingdom"]': "1524", 'input[placeholder*="Gift Code"]': "ABC123", 'input[placeholder="Player ID"]': "222916605" });
+  // 開くとき：goto より前に言語を日本語にする
+  const order = [];
+  const browser = { async newPage() { return {
+    async evaluateOnNewDocument() { order.push("lang"); }, async setExtraHTTPHeaders(h) { order.push("header:" + h["Accept-Language"]); },
+    async goto() { order.push("goto"); }, async waitForSelector() {}
+  }; } };
+  await openGiftPage(browser);
+  assert.deepEqual(order, ["lang", "header:ja-JP,ja;q=0.9", "goto"]);
 });
