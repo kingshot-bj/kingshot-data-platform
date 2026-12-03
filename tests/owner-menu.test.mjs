@@ -1,4 +1,5 @@
 // オーナー管理の整理：機能は1つも消さない（16個すべてがメニューのどこかにある）。
+// 2026-12-03 主人「どこにスイッチあるん？」→ ギフトコード（/admin/gift-codes）を成長・集客に足した。
 // 入口は重いユーザー一覧を読まない。ユーザー・権限管理と監査ログは /owner/users。どちらもオーナーだけ。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,10 +11,10 @@ const groups = JSON.parse(index.match(/const OWNER_MENU_GROUPS = Object\.freeze\
 test("メニュー：4つのまとまり。整理前の16個の機能がすべて残っている（重複なし）", () => {
   assert.deepEqual(groups.map(g => g.title), ["成長・集客", "データ", "運用・トラブル対応", "開発・調査用"]);
   const hrefs = groups.flatMap(g => g.links.map(l => l.href));
-  const before = ["/owner/social", "/owner/growth", "/owner/traffic", "/owner/discord-diagnostics", "/admin/api-pool", "/admin/google-drive", "/admin/diagnostics", "/admin/data-coverage", "/admin/api-raw-data", "/owner/kingdom-load-test", "/owner/kingdom-catalog-r2-backfill", "/admin/kingdom-rankings", "/admin/data-retention", "/admin/player-visibility", "/players", "/kingdom-watchlist"];
+  const before = ["/owner/social", "/owner/growth", "/owner/traffic", "/owner/discord-diagnostics", "/admin/api-pool", "/admin/google-drive", "/admin/diagnostics", "/admin/data-coverage", "/admin/api-raw-data", "/owner/kingdom-load-test", "/owner/kingdom-catalog-r2-backfill", "/admin/kingdom-rankings", "/admin/data-retention", "/admin/player-visibility", "/players", "/kingdom-watchlist", "/admin/gift-codes"];
   assert.deepEqual([...hrefs].sort(), [...before].sort());
   assert.equal(new Set(hrefs).size, hrefs.length);
-  assert.deepEqual(groups[0].links.map(l => l.href), ["/owner/growth", "/owner/traffic", "/owner/social"], "毎日見るものが一番上");
+  assert.deepEqual(groups[0].links.map(l => l.href), ["/owner/growth", "/owner/traffic", "/owner/social", "/admin/gift-codes"], "毎日見るものが一番上");
   assert.equal(groups[3].open, false, "開発・調査用は折りたたむ");
   assert.ok(groups.slice(0, 3).every(g => g.open));
 });
