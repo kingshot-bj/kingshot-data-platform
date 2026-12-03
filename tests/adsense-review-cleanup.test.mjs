@@ -32,3 +32,15 @@ test("サイトマップにプライバシーポリシーと利用規約。/cont
   assert.match(index, /url\.pathname === "\/contact" \|\| url\.pathname === "\/contact-us"\) return Response\.redirect\(new URL\("\/support", url\)\.toString\(\), 301\)/);
   assert.ok(index.indexOf('url.pathname === "/contact"') < index.indexOf('if (url.pathname === "/support")'));
 });
+
+test("お知らせ：公開のお知らせが3件未満なら noindex（canonical・広告なし）。サイトマップに載せない", async () => {
+  const { injectAdsense } = await import("../src/adsense.js");
+  const one = renderNewsPage([items[0]], { publicView: true, origin: "https://eagleeye-ks.com" });
+  assert.match(one, /<meta name="robots" content="noindex">/);
+  assert.doesNotMatch(one, /rel="canonical"/);
+  assert.equal(injectAdsense(one, "pub-1234567890123456"), one);
+  const many = renderNewsPage([items[0], { ...items[0], id: "5", title: "新機能" }, { ...items[0], id: "6", title: "メンテナンス" }], { publicView: true, origin: "https://eagleeye-ks.com" });
+  assert.match(many, /rel="canonical"/);
+  assert.doesNotMatch(many, /noindex/);
+  assert.doesNotMatch(renderSitemapXml("https://x", [1]), /<loc>https:\/\/x\/news<\/loc>/);
+});
