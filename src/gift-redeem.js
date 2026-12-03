@@ -8,6 +8,11 @@
 export const OFFICIAL_GIFT_SITE = "https://ks-giftcode.centurygame.com/";
 const API_RE = /\/api\/gift_code(?:\?|$)/;
 const SEL = { id: 'input[placeholder="プレイヤーID"]', kid: 'input[placeholder="王国"]', code: 'input[placeholder*="交換コード"]', button: ".exchange_btn" };
+// 公式ページはブラウザの言語で表示が変わる（英語：Player ID・Kingdom・Enter Gift Code）。
+// 5分ごとの自動配布は Cloudflare の海外の拠点で英語のブラウザとして開くことがあり、「王国」の欄が見つからず止まっていた（2026-12-03 22:20）。
+// → 開く前にブラウザの言語を日本語にする。それでも英語なら英語の表示名で探す。
+const SEL_EN = { id: 'input[placeholder="Player ID"]', kid: 'input[placeholder="Kingdom"]', code: 'input[placeholder*="Gift Code"]' };
+const CLOSE_TEXTS = ["決定", "Confirm", "OK"];
 
 export const DEFAULT_REDEEM_OPTIONS = Object.freeze({ concurrency: 4, minIntervalMs: 200, maxIntervalMs: 8000, maxAttempts: 3, responseTimeoutMs: 15000 });
 
@@ -29,13 +34,26 @@ const RETRYABLE = new Set(["BUSY", "TIMEOUT"]);
 // 公式ページを開く。
 export async function openGiftPage(browser, { timeoutMs = 30000 } = {}) {
   const page = await browser.newPage();
+  if (typeof page.evaluateOnNewDocument === "function") {
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(navigator, "language", { get: () => "ja-JP" });
+      Object.defineProperty(navigator, "languages", { get: () => ["ja-JP", "ja"] });
+    }).catch(() => {});
+  }
+  if (typeof page.setExtraHTTPHeaders === "function") await page.setExtraHTTPHeaders({ "Accept-Language": "ja-JP,ja;q=0.9" }).catch(() => {});
   await page.goto(OFFICIAL_GIFT_SITE, { waitUntil: "load", timeout: timeoutMs });
   await page.waitForSelector(SEL.button, { timeout: timeoutMs });
   page.__ee = { kid: null, code: null };
   return page;
 }
 
-async function setField(page, selector, value) {
+async function setField(page, key, value) {
+  try { await fillField(page, SEL[key], value); } catch (error) {
+    if (!SEL_EN[key]) throw error;
+    await fillField(page, SEL_EN[key], value); // 英語の表示で開いたとき
+  }
+}
+async function fillField(page, selector, value) {
   await page.$eval(selector, (el, v) => {
     el.focus(); el.value = v;
     for (const t of ["input", "change", "blur"]) el.dispatchEvent(new Event(t, { bubbles: true }));
@@ -45,9 +63,9 @@ async function setField(page, selector, value) {
 // 開いたページで1人ぶん交換する。王国とコードは前と同じなら入れ直さない。
 export async function redeemOnPage(page, { fid, kid, code }, { responseTimeoutMs = DEFAULT_REDEEM_OPTIONS.responseTimeoutMs } = {}) {
   const state = page.__ee || (page.__ee = { kid: null, code: null });
-  if (state.kid !== String(kid)) { await setField(page, SEL.kid, kid); state.kid = String(kid); }
-  if (state.code !== code) { await setField(page, SEL.code, code); state.code = code; }
-  await setField(page, SEL.id, fid);
+  if (state.kid !== String(kid)) { await setField(page, "kid", kid); state.kid = String(kid); }
+  if (state.code !== code) { await setField(page, "code", code); state.code = code; }
+  await setField(page, "id", fid);
   const started = Date.now();
   try {
     const [res] = await Promise.all([
@@ -56,7 +74,7 @@ export async function redeemOnPage(page, { fid, kid, code }, { responseTimeoutMs
     ]);
     const body = await res.json().catch(() => null);
     // 結果のダイアログを閉じる（「決定」）
-    await page.evaluate(() => { for (const el of document.querySelectorAll(".modal_content *")) if (el.textContent.trim() === "決定") { el.click(); break; } }).catch(() => {});
+    await page.evaluate(texts => { for (const el of document.querySelectorAll(".modal_content *")) if (texts.includes(el.textContent.trim())) { el.click(); break; } }, CLOSE_TEXTS).catch(() => {});
     if (!body) return { status: res.status() >= 500 ? "BUSY" : "UNKNOWN", errCode: `HTTP ${res.status()}`, msg: "", ms: Date.now() - started };
     return { status: classifyGiftResult(body), errCode: body.err_code != null ? String(body.err_code) : String(body.code ?? ""), msg: String(body.msg || "").slice(0, 120), ms: Date.now() - started };
   } catch (error) {
