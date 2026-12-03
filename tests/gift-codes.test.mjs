@@ -90,6 +90,8 @@ test("公開ページ：canonical・コピー・公式の交換センターへ�
   assert.match(renderGiftCodesPage([{ code: "KS27TGS", first_seen_at: 1796280000, expires_at: Date.UTC(2026, 11, 31, 23, 59, 59) / 1000 }], { origin: "https://x" }), /2027\/1\/1 8:59まで（日本時間）/);
   assert.match(html, /ks-giftcode\.centurygame\.com/);
   assert.match(html, /EagleEye 調べ/);
+  assert.doesNotMatch(html, /準備中/); // 自動受け取りは動いている（2026-12-03）
+  assert.match(html, /ADVANCED 以上の会員で、領主IDを登録している方は/);
   assert.doesNotMatch(html, /とする解説|意見が分かれ|kingshotmastery|kingshot\.net/);
   for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new Function(m[1]));
   assert.match(renderGiftCodesPage([], { origin: "https://x" }), /いま使えるコードは確認できていません/);
