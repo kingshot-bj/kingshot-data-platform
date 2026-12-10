@@ -10582,6 +10582,11 @@ const OWNER_MENU_GROUPS = Object.freeze([
     "open": true,
     "links": [
       {
+        "href": "/owner/player-link-support",
+        "title": "領主IDの所有権サポート",
+        "note": "「別のアカウントに登録済み」の申請・本人確認して移管／却下"
+      },
+      {
         "href": "/admin/diagnostics",
         "title": "システムログ",
         "note": "サービス状態・診断イベント・障害詳細"

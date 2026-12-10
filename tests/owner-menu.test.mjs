@@ -8,10 +8,11 @@ import { readFileSync } from "node:fs";
 const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const groups = JSON.parse(index.match(/const OWNER_MENU_GROUPS = Object\.freeze\((\[[\s\S]*?\])\);/)[1]);
 
+// 2026-12-10 主人「そもそもこれUIにないだろ」→ 領主IDの所有権サポート（/owner/player-link-support）を運用・トラブル対応に足した。
 test("メニュー：4つのまとまり。整理前の16個の機能がすべて残っている（重複なし）", () => {
   assert.deepEqual(groups.map(g => g.title), ["成長・集客", "データ", "運用・トラブル対応", "開発・調査用"]);
   const hrefs = groups.flatMap(g => g.links.map(l => l.href));
-  const before = ["/owner/social", "/owner/growth", "/owner/traffic", "/owner/discord-diagnostics", "/admin/api-pool", "/admin/google-drive", "/admin/diagnostics", "/admin/data-coverage", "/admin/api-raw-data", "/owner/kingdom-load-test", "/owner/kingdom-catalog-r2-backfill", "/admin/kingdom-rankings", "/admin/data-retention", "/admin/player-visibility", "/players", "/kingdom-watchlist", "/admin/gift-codes"];
+  const before = ["/owner/social", "/owner/growth", "/owner/traffic", "/owner/discord-diagnostics", "/admin/api-pool", "/admin/google-drive", "/admin/diagnostics", "/admin/data-coverage", "/admin/api-raw-data", "/owner/kingdom-load-test", "/owner/kingdom-catalog-r2-backfill", "/admin/kingdom-rankings", "/admin/data-retention", "/admin/player-visibility", "/players", "/kingdom-watchlist", "/admin/gift-codes", "/owner/player-link-support"];
   assert.deepEqual([...hrefs].sort(), [...before].sort());
   assert.equal(new Set(hrefs).size, hrefs.length);
   assert.deepEqual(groups[0].links.map(l => l.href), ["/owner/growth", "/owner/traffic", "/owner/social", "/admin/gift-codes"], "毎日見るものが一番上");
@@ -32,5 +33,16 @@ test("入口とユーザー管理：オーナー以外には見せない。入�
     const html = await (await worker.fetch(new Request("https://eagleeye-ks.com" + path), { DB: { prepare: () => { const s = { bind: () => s, first: async () => null, all: async () => ({ results: [] }), run: async () => ({}) }; return s; } } }, ctx)).text();
     assert.match(html, /OWNER権限が必要です/, path);
     assert.doesNotMatch(html, /OWNER_MENU_GROUPS|ユーザー・権限管理<\/h1>/, path);
+  }
+});
+
+test("所有権サポート画面：ログインしていなくても 500 にならず、権限エラーを返す", async () => {
+  const worker = (await import("../src/index.js")).default;
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const db = { prepare: () => { const s = { bind: () => s, first: async () => null, all: async () => ({ results: [] }), run: async () => ({}) }; return s; } };
+  for (const path of ["/owner/player-link-support", "/admin"]) {
+    const res = await worker.fetch(new Request("https://eagleeye-ks.com" + path), { DB: db }, ctx);
+    assert.notEqual(res.status, 500, path);
+    assert.doesNotMatch(await res.text(), /INTERNAL_ERROR/, path);
   }
 });
