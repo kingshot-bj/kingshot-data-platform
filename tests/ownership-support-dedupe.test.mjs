@@ -55,3 +55,16 @@ test("一覧は重複をまとめ、処理すると重複も一緒に閉じる",
   assert.match(api, /await closeDuplicates\("RESOLVED"\)/);
   assert.match(api, /WHERE requester_user_id=\? AND governor_id=\? AND request_id<>\? AND status IN \('OPEN','UNDER_REVIEW'\)/);
 });
+
+test("申請した日時（日本時間）と、重複があれば最後に押した日時を出す", () => {
+  const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const start = index.indexOf("async function renderOwnerPlayerLinkSupportPage(");
+  const fn = index.slice(start, index.indexOf("async function handleOwnerDiscordDiagnosticsApi(", start));
+  const script = fn.slice(fn.indexOf("<script>") + 8, fn.lastIndexOf("</script>"));
+  const when = new Function(script.slice(script.indexOf(" function when("), script.indexOf(" async function load")) + "; return when;")();
+  assert.equal(when(Date.UTC(2026, 11, 10, 8, 11) / 1000), "2026/12/10 17:11");
+  assert.equal(when(null), "-");
+  assert.match(script, /申請した日時/);
+  assert.match(script, /最後に押したのは/);
+  assert.match(index, /first\.last_created_at = Math\.max\(/);
+});

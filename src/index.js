@@ -1857,7 +1857,8 @@ async function handleOwnerPlayerLinkSupportApi(request, env) {
     for (const row of rows.results || []) {
       const key = row.requester_user_id + "|" + row.governor_id;
       const first = groups.get(key);
-      if (first) first.duplicates = (first.duplicates || 0) + 1; else groups.set(key, { ...row, duplicates: 0 });
+      if (first) { first.duplicates = (first.duplicates || 0) + 1; first.last_created_at = Math.max(first.last_created_at, Number(row.created_at) || 0); }
+      else groups.set(key, { ...row, duplicates: 0, last_created_at: Number(row.created_at) || 0 });
     }
     return json({ ok: true, requests: [...groups.values()] });
   }
@@ -10468,11 +10469,13 @@ async function renderOwnerPlayerLinkSupportPage(request, env) {
   const idHtml=/^[0-9]{5,25}$/.test(sid)?"<a href='https://discord.com/users/"+sid+"' target='_blank' rel='noopener'>"+sid+"</a>":(sid.startsWith("google:")?"Googleログイン":esc(sid));
   return "<b>"+names+"</b><br><span class='muted'>"+idHtml+"</span>";
  }
+ // 申請した日時（日本時間）。
+ function when(sec){const n=Number(sec);if(!n)return "-";const d=new Date(n*1000+9*3600*1000),p=v=>String(v).padStart(2,"0");return d.getUTCFullYear()+"/"+(d.getUTCMonth()+1)+"/"+d.getUTCDate()+" "+p(d.getUTCHours())+":"+p(d.getUTCMinutes());}
  async function load(){
   const r=await fetch("/api/owner/player-link-support",{credentials:"same-origin",cache:"no-store"});
   const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.message||d.error||"取得失敗");
   if(!d.requests.length){list.innerHTML="<div class='muted'>未処理の所有権申請はありません。</div>";return;}
-  list.innerHTML=d.requests.map(x=>"<article class='item'><div class='row'><b>領主ID</b><b>"+esc(x.governor_id)+"</b></div><div class='row'><span>申請者</span><span>"+who(x.requester_discord_id,x.requester_global_name,x.requester_username)+"</span></div><div class='row'><span>今の登録者</span><span>"+who(x.conflicting_discord_id,x.conflicting_global_name,x.conflicting_username)+"</span></div><div class='row'><span>プレイヤー</span><span>"+esc(x.nick_name||"-")+" / 王国 "+esc(x.kid||"-")+"</span></div><p class='muted'>問い合わせ番号: "+esc(x.request_id)+(x.duplicates?"（同じ申請がほかに "+esc(x.duplicates)+" 件。処理すると一緒に閉じます）":"")+"</p><textarea id='note-"+esc(x.request_id)+"' placeholder='本人確認内容・判断理由'></textarea><div class='actions'><button class='btn' data-id='"+esc(x.request_id)+"' data-act='VERIFY_TRANSFER'>本人確認済み・移管＋公式認証</button><button class='btn danger' data-id='"+esc(x.request_id)+"' data-act='REJECT'>却下</button></div></article>").join("");
+  list.innerHTML=d.requests.map(x=>"<article class='item'><div class='row'><b>領主ID</b><b>"+esc(x.governor_id)+"</b></div><div class='row'><span>申請者</span><span>"+who(x.requester_discord_id,x.requester_global_name,x.requester_username)+"</span></div><div class='row'><span>今の登録者</span><span>"+who(x.conflicting_discord_id,x.conflicting_global_name,x.conflicting_username)+"</span></div><div class='row'><span>プレイヤー</span><span>"+esc(x.nick_name||"-")+" / 王国 "+esc(x.kid||"-")+"</span></div><div class='row'><span>申請した日時</span><span>"+when(x.created_at)+(x.duplicates?"<br><span class='muted'>最後に押したのは "+when(x.last_created_at)+"</span>":"")+"</span></div><p class='muted'>問い合わせ番号: "+esc(x.request_id)+(x.duplicates?"（同じ申請がほかに "+esc(x.duplicates)+" 件。処理すると一緒に閉じます）":"")+"</p><textarea id='note-"+esc(x.request_id)+"' placeholder='本人確認内容・判断理由'></textarea><div class='actions'><button class='btn' data-id='"+esc(x.request_id)+"' data-act='VERIFY_TRANSFER'>本人確認済み・移管＋公式認証</button><button class='btn danger' data-id='"+esc(x.request_id)+"' data-act='REJECT'>却下</button></div></article>").join("");
  }
  // ボタンは data-id / data-act で受ける（onclick の文字列に引用符を重ねると壊れて、画面全体が「読み込み中…」で止まっていた・2026-12-10）。
  list.addEventListener("click",e=>{const b=e.target.closest("button[data-act]");if(b)window.resolve(b.dataset.id,b.dataset.act);});
