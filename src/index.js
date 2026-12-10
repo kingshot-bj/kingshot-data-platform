@@ -1852,7 +1852,14 @@ async function handleOwnerPlayerLinkSupportApi(request, env) {
       ORDER BY s.created_at ASC
       LIMIT 100
     `).all();
-    return json({ ok: true, requests: rows.results || [] });
+    // 前の仕組みで重複して作られた申請は、同じ申請者・同じ領主IDごとに一番古い1件だけ見せる（件数は duplicates）。
+    const groups = new Map();
+    for (const row of rows.results || []) {
+      const key = row.requester_user_id + "|" + row.governor_id;
+      const first = groups.get(key);
+      if (first) first.duplicates = (first.duplicates || 0) + 1; else groups.set(key, { ...row, duplicates: 0 });
+    }
+    return json({ ok: true, requests: [...groups.values()] });
   }
 
   if (request.method === "POST") {
@@ -1871,6 +1878,16 @@ async function handleOwnerPlayerLinkSupportApi(request, env) {
       return json({ ok: false, error: "SUPPORT_REQUEST_ALREADY_RESOLVED" }, 409);
     }
 
+    // 同じ申請者・同じ領主IDの、ほかの未処理の重複申請も同じ結果で閉じる。
+    const closeDuplicates = async status => {
+      const now = Math.floor(Date.now() / 1000);
+      await env.DB.prepare(`
+        UPDATE user_player_link_support_requests
+        SET status=?, resolution_note=?, updated_at=?, resolved_at=?, resolved_by_user_id=?
+        WHERE requester_user_id=? AND governor_id=? AND request_id<>? AND status IN ('OPEN','UNDER_REVIEW')
+      `).bind(status, "重複した申請（" + requestId + " と同じ扱い）", now, now, guard.auth.user_id, support.requester_user_id, support.governor_id, requestId).run();
+    };
+
     if (action === "REJECT") {
       const now = Math.floor(Date.now() / 1000);
       await env.DB.prepare(`
@@ -1881,6 +1898,7 @@ async function handleOwnerPlayerLinkSupportApi(request, env) {
         String(body?.resolution_note || "本人確認を満たさないため登録移管を行いません。").slice(0,1000),
         now, now, guard.auth.user_id, requestId
       ).run();
+      await closeDuplicates("REJECTED");
       return json({ ok: true, status: "REJECTED" });
     }
 
@@ -1891,6 +1909,7 @@ async function handleOwnerPlayerLinkSupportApi(request, env) {
       resolverUserId: guard.auth.user_id,
       resolutionNote: body?.resolution_note || "ゲーム内情報による本人確認済み。正しい所有者へ移管し、EagleEye公式認証を付与。"
     });
+    await closeDuplicates("RESOLVED");
     return json({ ok: true, status: "RESOLVED", link: result });
   }
 
@@ -10453,7 +10472,7 @@ async function renderOwnerPlayerLinkSupportPage(request, env) {
   const r=await fetch("/api/owner/player-link-support",{credentials:"same-origin",cache:"no-store"});
   const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.message||d.error||"取得失敗");
   if(!d.requests.length){list.innerHTML="<div class='muted'>未処理の所有権申請はありません。</div>";return;}
-  list.innerHTML=d.requests.map(x=>"<article class='item'><div class='row'><b>領主ID</b><b>"+esc(x.governor_id)+"</b></div><div class='row'><span>申請者</span><span>"+who(x.requester_discord_id,x.requester_global_name,x.requester_username)+"</span></div><div class='row'><span>今の登録者</span><span>"+who(x.conflicting_discord_id,x.conflicting_global_name,x.conflicting_username)+"</span></div><div class='row'><span>プレイヤー</span><span>"+esc(x.nick_name||"-")+" / 王国 "+esc(x.kid||"-")+"</span></div><p class='muted'>問い合わせ番号: "+esc(x.request_id)+"</p><textarea id='note-"+esc(x.request_id)+"' placeholder='本人確認内容・判断理由'></textarea><div class='actions'><button class='btn' data-id='"+esc(x.request_id)+"' data-act='VERIFY_TRANSFER'>本人確認済み・移管＋公式認証</button><button class='btn danger' data-id='"+esc(x.request_id)+"' data-act='REJECT'>却下</button></div></article>").join("");
+  list.innerHTML=d.requests.map(x=>"<article class='item'><div class='row'><b>領主ID</b><b>"+esc(x.governor_id)+"</b></div><div class='row'><span>申請者</span><span>"+who(x.requester_discord_id,x.requester_global_name,x.requester_username)+"</span></div><div class='row'><span>今の登録者</span><span>"+who(x.conflicting_discord_id,x.conflicting_global_name,x.conflicting_username)+"</span></div><div class='row'><span>プレイヤー</span><span>"+esc(x.nick_name||"-")+" / 王国 "+esc(x.kid||"-")+"</span></div><p class='muted'>問い合わせ番号: "+esc(x.request_id)+(x.duplicates?"（同じ申請がほかに "+esc(x.duplicates)+" 件。処理すると一緒に閉じます）":"")+"</p><textarea id='note-"+esc(x.request_id)+"' placeholder='本人確認内容・判断理由'></textarea><div class='actions'><button class='btn' data-id='"+esc(x.request_id)+"' data-act='VERIFY_TRANSFER'>本人確認済み・移管＋公式認証</button><button class='btn danger' data-id='"+esc(x.request_id)+"' data-act='REJECT'>却下</button></div></article>").join("");
  }
  // ボタンは data-id / data-act で受ける（onclick の文字列に引用符を重ねると壊れて、画面全体が「読み込み中…」で止まっていた・2026-12-10）。
  list.addEventListener("click",e=>{const b=e.target.closest("button[data-act]");if(b)window.resolve(b.dataset.id,b.dataset.act);});
