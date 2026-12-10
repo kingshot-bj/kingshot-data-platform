@@ -39,3 +39,16 @@ test("owner player-link-support page script parses (it used to stop at 読み込
   assert.match(script, /data-act='VERIFY_TRANSFER'/);
   assert.match(script, /data-act='REJECT'/);
 });
+
+test("owner player-link-support shows Discord names and links the Discord ID", () => {
+  const api = extract("handleOwnerPlayerLinkSupportApi");
+  for (const col of ["requester_username", "requester_global_name", "conflicting_username", "conflicting_global_name"]) assert.match(api, new RegExp("AS " + col));
+  const fn = extract("renderOwnerPlayerLinkSupportPage");
+  const script = fn.slice(fn.indexOf("<script>") + 8, fn.lastIndexOf("</script>"));
+  const who = new Function(script.slice(script.indexOf("const esc="), script.indexOf("async function load")) + "; return who;")();
+  const html = who("1403315983871115354", "BJ<b>", "bj_cat");
+  assert.match(html, /href='https:\/\/discord\.com\/users\/1403315983871115354'/);
+  assert.match(html, /BJ&lt;b&gt; @bj_cat/, "names are escaped");
+  assert.doesNotMatch(who("google:123", "G", null), /discord\.com/);
+  assert.match(who("google:123", "G", null), /Googleログイン/);
+});

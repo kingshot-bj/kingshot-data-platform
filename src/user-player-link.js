@@ -237,6 +237,11 @@ export function validateGovernorId(value) {
 async function createOwnershipSupportRequestInternal(db, {
   requesterUserId, governorId, conflictingUserId = null, discordSupportUrl = null, note = null
 }) {
+  // 同じ人が同じ領主IDで登録ボタンを何度押しても、未処理の申請は1件だけにする（2026-12-10・同じ申請が何件も並んでいた）。
+  const existing = await db.prepare(
+    "SELECT * FROM user_player_link_support_requests WHERE requester_user_id = ? AND governor_id = ? AND status IN ('OPEN','UNDER_REVIEW') ORDER BY created_at ASC LIMIT 1"
+  ).bind(String(requesterUserId), normalizeGovernorId(governorId)).first();
+  if (existing) return existing;
   const now = Math.floor(Date.now() / 1000);
   const requestId = crypto.randomUUID();
   await db.prepare(`
