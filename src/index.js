@@ -6031,6 +6031,9 @@ async function servePublicPage(request, env, executionContext, render, maxAge = 
 }
 
 function eagleEyeHtmlResponse(html, status = 200) {
+  // 中で本人確認などに失敗すると、描画関数が文字列ではなく Response（401 など）をそのまま返すことがある。
+  // そのまま通す（文字列として扱うと TypeError で 500 になる：/owner/player-link-support が開けなかった・2026-12-10）。
+  if (html instanceof Response) return html;
   const themed = injectAdsense(enhanceSeo(applyEagleEyeTheme(html)));
   // 共有ボタンがあるページだけ、右下に浮かぶ「画像で共有」と1回だけの案内（share-fab.js）。
   const telemetry = clientTelemetryScript() + pageViewBeaconScript() + (pageHasShareButton(themed) ? shareFabScript() : "");
@@ -10578,6 +10581,11 @@ const OWNER_MENU_GROUPS = Object.freeze([
     "note": "障害・キー・外部サービスの状態",
     "open": true,
     "links": [
+      {
+        "href": "/owner/player-link-support",
+        "title": "領主IDの所有権サポート",
+        "note": "「別のアカウントに登録済み」の申請・本人確認して移管／却下"
+      },
       {
         "href": "/admin/diagnostics",
         "title": "システムログ",
