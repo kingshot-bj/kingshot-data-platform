@@ -10443,8 +10443,10 @@ async function renderOwnerPlayerLinkSupportPage(request, env) {
   const r=await fetch("/api/owner/player-link-support",{credentials:"same-origin",cache:"no-store"});
   const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.message||d.error||"取得失敗");
   if(!d.requests.length){list.innerHTML="<div class='muted'>未処理の所有権申請はありません。</div>";return;}
-  list.innerHTML=d.requests.map(x=>"<article class='item'><div class='row'><b>領主ID</b><b>"+esc(x.governor_id)+"</b></div><div class='row'><span>申請者 Discord ID</span><span>"+esc(x.requester_discord_id||"-")+"</span></div><div class='row'><span>既存登録 Discord ID</span><span>"+esc(x.conflicting_discord_id||"-")+"</span></div><div class='row'><span>プレイヤー</span><span>"+esc(x.nick_name||"-")+" / 王国 "+esc(x.kid||"-")+"</span></div><p class='muted'>問い合わせ番号: "+esc(x.request_id)+"</p><textarea id='note-"+esc(x.request_id)+"' placeholder='本人確認内容・判断理由'></textarea><div class='actions'><button class='btn' onclick='resolve(""+esc(x.request_id)+"","VERIFY_TRANSFER")'>本人確認済み・移管＋公式認証</button><button class='btn danger' onclick='resolve(""+esc(x.request_id)+"","REJECT")'>却下</button></div></article>").join("");
+  list.innerHTML=d.requests.map(x=>"<article class='item'><div class='row'><b>領主ID</b><b>"+esc(x.governor_id)+"</b></div><div class='row'><span>申請者 Discord ID</span><span>"+esc(x.requester_discord_id||"-")+"</span></div><div class='row'><span>既存登録 Discord ID</span><span>"+esc(x.conflicting_discord_id||"-")+"</span></div><div class='row'><span>プレイヤー</span><span>"+esc(x.nick_name||"-")+" / 王国 "+esc(x.kid||"-")+"</span></div><p class='muted'>問い合わせ番号: "+esc(x.request_id)+"</p><textarea id='note-"+esc(x.request_id)+"' placeholder='本人確認内容・判断理由'></textarea><div class='actions'><button class='btn' data-id='"+esc(x.request_id)+"' data-act='VERIFY_TRANSFER'>本人確認済み・移管＋公式認証</button><button class='btn danger' data-id='"+esc(x.request_id)+"' data-act='REJECT'>却下</button></div></article>").join("");
  }
+ // ボタンは data-id / data-act で受ける（onclick の文字列に引用符を重ねると壊れて、画面全体が「読み込み中…」で止まっていた・2026-12-10）。
+ list.addEventListener("click",e=>{const b=e.target.closest("button[data-act]");if(b)window.resolve(b.dataset.id,b.dataset.act);});
  window.resolve=async function(id,action){
   const note=document.getElementById("note-"+id)?.value||"";
   if(action==="VERIFY_TRANSFER"&&!confirm("本人確認済みとして移管し、公式認証を付与しますか？"))return;

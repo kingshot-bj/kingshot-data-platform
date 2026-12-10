@@ -29,3 +29,13 @@ test("owner player-link-support page is routed through the passthrough", () => {
   assert.match(index, /url\.pathname === "\/owner\/player-link-support"\) return eagleEyeHtmlResponse\(await renderOwnerPlayerLinkSupportPage\(request, env\)\)/);
   assert.match(extract("renderOwnerPlayerLinkSupportPage"), /return eagleEyeHtmlResponse\(/);
 });
+
+test("owner player-link-support page script parses (it used to stop at 読み込み中…)", () => {
+  const fn = extract("renderOwnerPlayerLinkSupportPage");
+  const script = fn.slice(fn.indexOf("<script>") + 8, fn.lastIndexOf("</script>"));
+  assert.doesNotMatch(script, /\$\{/, "no template substitutions expected");
+  assert.doesNotThrow(() => new Function(script), "inline script must be valid JS");
+  assert.doesNotMatch(script, /onclick=/, "buttons use data attributes, not inline onclick strings");
+  assert.match(script, /data-act='VERIFY_TRANSFER'/);
+  assert.match(script, /data-act='REJECT'/);
+});
