@@ -92,6 +92,7 @@ import { runUsageRollup, loadYear, loadDayUsage, renderUsageYearPage, jstDay as 
 import { runSwordlandOfficerNotify, isSwordlandNotifyOff, setSwordlandNotifyOff, renderNotificationSettingsPage } from "./swordland-notify.js";
 import { renderSocialVideoPage, loadSavedVideoSets, loadVideos, saveVideoSet, deleteVideoSet, videoRunStatus, triggerVideoRun } from "./social-video.js";
 import { configureAdsense, injectAdsense } from "./adsense.js";
+import { linkDiscordToGoogleUser, accountLinkResultPage, withAccountLinkBox, isGooglePseudoId } from "./account-link.js";
 import { renderVisitorHome, homeHighlights } from "./home-visitor.js";
 import { renderReportsIndex, renderReport } from "./reports.js";
 import { loadAllKingdomStats } from "./kingdom-insights.js";
@@ -2288,7 +2289,7 @@ async function renderMyPlayerPage(request, env) {
     return renderLoginRequiredPage(request, "マイKingShot", "マイKingShotを使うにはログインしてください。");
   }
 
-  return MY_PLAYER_PAGE_HTML;;
+  return withAccountLinkBox(MY_PLAYER_PAGE_HTML, auth);
 }
 
 async function handlePlayerWatchlistApi(request, env) {
@@ -5097,6 +5098,7 @@ const worker = {
         return json({ authenticated: active, role: active ? auth.role : null });
       }
       if (url.pathname === "/api/auth/discord") return await startDiscordLogin(request, env);
+      if (url.pathname === "/api/auth/discord/link") return await startDiscordLink(request, env);
       if (url.pathname === "/login") {
         const next = sanitizeLoginReturnPath(url.searchParams.get("next"));
         // Googleが未設定なら、今までどおりDiscordへ直行。
@@ -6074,6 +6076,25 @@ function getConfig(env) {
   };
 }
 
+// Googleで作ったアカウントに Discord を連携する入口（マイKingShotのボタン）。Googleでログイン中の人だけ。
+async function startDiscordLink(request, env) {
+  const config = getConfig(env);
+  if (!config.clientId || !config.sessionSecret) return json({ ok: false, error: "DISCORD_AUTH_NOT_CONFIGURED" }, 503);
+  const auth = await getAuthenticatedUser(request, env);
+  if (!auth || auth.status !== "ACTIVE") return Response.redirect(new URL("/login?next=/my-player", request.url).toString(), 302);
+  if (!isGooglePseudoId(auth.discord_id)) return eagleEyeHtmlResponse(accountLinkResultPage("ALREADY_DISCORD"));
+  const state = await createStateToken(config.sessionSecret, "link." + auth.user_id);
+  const authorize = new URL(DISCORD_AUTHORIZE_URL);
+  authorize.searchParams.set("client_id", config.clientId);
+  authorize.searchParams.set("response_type", "code");
+  authorize.searchParams.set("redirect_uri", config.redirectUri);
+  authorize.searchParams.set("scope", "identify guilds.join");
+  authorize.searchParams.set("state", state);
+  const headers = new Headers({ "Location": authorize.toString(), "Cache-Control": "no-store" });
+  headers.append("Set-Cookie", serializeCookie(LOGIN_RETURN_COOKIE, "/my-player", { maxAge: LOGIN_RETURN_MAX_AGE, httpOnly: true, secure: true, sameSite: "Lax", path: "/" }));
+  return new Response(null, { status: 302, headers });
+}
+
 async function startDiscordLogin(request, env) {
   const config = getConfig(env);
   if (!config.clientId || !config.sessionSecret) {
@@ -6170,6 +6191,17 @@ async function handleDiscordCallback(request, env) {
   }
 
   const discordUser = await userResponse.json();
+
+  // Discord 連携（Googleで作ったアカウントに Discord をつなげる）。今ログインしている本人のときだけ。
+  // 失敗したら何も変えずに案内を出す（ログインもしない）。成功したら、このあと通常の Discord ログインとして続ける。
+  const linkUserId = stateLinkUserId(state);
+  if (linkUserId) {
+    const current = await getAuthenticatedUser(request, env).catch(() => null);
+    if (!env.DB || !current || current.user_id !== linkUserId) return eagleEyeHtmlResponse(accountLinkResultPage("INVALID_LINK_REQUEST"), 400);
+    const linked = await linkDiscordToGoogleUser(env.DB, { userId: linkUserId, discordUser }).catch(() => ({ ok: false, error: "LINK_FAILED" }));
+    if (!linked.ok) return eagleEyeHtmlResponse(accountLinkResultPage(linked.error), linked.error === "DISCORD_ALREADY_USED" ? 409 : 400);
+    await recordDiagnostic(env.DB, { service: "discord", feature: "account_link", operation: "LINK_GOOGLE_ACCOUNT", status: "SUCCESS", message: "GoogleアカウントにDiscordを連携しました。", metadata: { user_id: linkUserId } }).catch(() => null);
+  }
 
   // Support users are automatically added to the private EagleEye Support
   // server after Discord OAuth approval. The OAuth access token is used only
@@ -12390,9 +12422,18 @@ async function verifyPayload(token, secret) {
   }
 }
 
-async function createStateToken(secret) {
-  const body = Date.now() + "." + crypto.randomUUID();
+async function createStateToken(secret, extra = "") {
+  // extra：Discord 連携のときだけ「link.<user_id>」を署名付きで載せる（state ごと署名するので書き換えられない）。
+  const body = Date.now() + "." + crypto.randomUUID() + (extra ? "." + extra : "");
   return base64urlEncodeText(body) + "." + base64url(await hmac(body, secret));
+}
+
+// 署名を確かめた state から、Discord 連携の対象 user_id を取り出す（連携でなければ null）。
+function stateLinkUserId(token) {
+  try {
+    const parts = base64urlDecodeText(String(token).split(".")[0]).split(".");
+    return parts[2] === "link" && parts[3] ? parts[3] : null;
+  } catch { return null; }
 }
 
 async function verifyStateToken(token, secret) {

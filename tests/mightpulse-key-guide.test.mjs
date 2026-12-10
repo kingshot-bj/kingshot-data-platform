@@ -63,6 +63,7 @@ test("rate-limit and temporary MightPulse errors are not reported as 500", () =>
 });
 
 test("マイKingShot は src/my-player-page.js の本体をそのまま返す（index.js から移した・2026-11-17）", () => {
-  assert.match(indexSource, /return MY_PLAYER_PAGE_HTML;/);
+  // 2026-12-10：Google の人だけ「Discordを連携する」案内を差し込む（中身は my-player-page.js のまま）。
+  assert.match(indexSource, /return withAccountLinkBox\(MY_PLAYER_PAGE_HTML, auth\);/);
   assert.ok(!indexSource.includes("setupKeyGuide"), "本体（script 含む）は index.js に残さない");
 });

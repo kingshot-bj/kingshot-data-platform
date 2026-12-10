@@ -92,7 +92,8 @@ export async function upsertGoogleUser(db, googleUser, now = Math.floor(Date.now
     await db.prepare("INSERT OR IGNORE INTO user_identities (provider, provider_user_id, user_id, created_at, last_login_at) VALUES ('google', ?, ?, ?, ?)").bind(sub, user.user_id, now, now).run();
     if (user?.status === "DISABLED") return { status: "DISABLED" };
   } else {
-    await db.prepare("UPDATE users SET username = ?, global_name = ?, updated_at = ?, last_login_at = ? WHERE user_id = ?").bind(name, name, now, now, user.user_id).run();
+    // Discord を連携した人（discord_id が本物）は、Discord の名前を Google の名前で上書きしない。
+    await db.prepare("UPDATE users SET username = CASE WHEN discord_id LIKE 'google:%' THEN ? ELSE username END, global_name = CASE WHEN discord_id LIKE 'google:%' THEN ? ELSE global_name END, updated_at = ?, last_login_at = ? WHERE user_id = ?").bind(name, name, now, now, user.user_id).run();
     await db.prepare("UPDATE user_identities SET last_login_at = ? WHERE provider = 'google' AND provider_user_id = ?").bind(now, sub).run();
   }
   await db.prepare("INSERT INTO login_history (login_id, user_id, discord_id, username, global_name, logged_in_at) VALUES (?, ?, ?, ?, ?, ?)")
