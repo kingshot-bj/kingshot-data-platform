@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+
+function extract(name) {
+  const start = index.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, name + " exists");
+  let depth = 0, i = index.indexOf("{", start);
+  for (let j = i; j < index.length; j++) {
+    if (index[j] === "{") depth++;
+    else if (index[j] === "}" && --depth === 0) return index.slice(start, j + 1);
+  }
+  throw new Error("unterminated " + name);
+}
+
+test("eagleEyeHtmlResponse passes a Response through instead of crashing", () => {
+  const body = extract("eagleEyeHtmlResponse");
+  const fn = new Function("Response", "injectAdsense", "enhanceSeo", "applyEagleEyeTheme",
+    body + "; return eagleEyeHtmlResponse;")(Response, () => { throw new Error("must not theme a Response"); }, x => x, x => x);
+  const denied = new Response('{"ok":false,"error":"UNAUTHORIZED"}', { status: 401 });
+  assert.equal(fn(denied), denied);
+  // 二重に包まれても同じ Response のまま（オーナー所有権サポート画面の作り）。
+  assert.equal(fn(fn(denied)), denied);
+});
+
+test("owner player-link-support page is routed through the passthrough", () => {
+  assert.match(index, /url\.pathname === "\/owner\/player-link-support"\) return eagleEyeHtmlResponse\(await renderOwnerPlayerLinkSupportPage\(request, env\)\)/);
+  assert.match(extract("renderOwnerPlayerLinkSupportPage"), /return eagleEyeHtmlResponse\(/);
+});
