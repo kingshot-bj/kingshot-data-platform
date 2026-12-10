@@ -1840,8 +1840,10 @@ async function handleOwnerPlayerLinkSupportApi(request, env) {
   if (request.method === "GET") {
     const rows = await env.DB.prepare(`
       SELECT s.*, u.discord_id AS requester_discord_id,
+             u.username AS requester_username, u.global_name AS requester_global_name,
              p.nick_name, p.kid, p.power,
-             owner.discord_id AS conflicting_discord_id
+             owner.discord_id AS conflicting_discord_id,
+             owner.username AS conflicting_username, owner.global_name AS conflicting_global_name
       FROM user_player_link_support_requests s
       LEFT JOIN users u ON u.user_id = s.requester_user_id
       LEFT JOIN players p ON p.governor_id = s.governor_id
@@ -10435,15 +10437,23 @@ async function renderOwnerPlayerLinkSupportPage(request, env) {
   const guard = await requireOwner(request, env);
   if (guard.error) return eagleEyeHtmlResponse(guard.error);
   return eagleEyeHtmlResponse(`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KingShot所有権サポート | EagleEye</title><style>
-  :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}.wrap{max-width:900px;margin:auto;padding:24px 16px}.back{color:#94a3b8}.card{margin-top:14px;padding:16px;border:1px solid #334155;border-radius:14px;background:#162238}.item{padding:14px;border:1px solid #334155;border-radius:12px;background:#0f1b30;margin-top:10px}.row{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.muted{color:#94a3b8;font-size:12px;line-height:1.6}.btn{padding:10px 12px;border:0;border-radius:9px;background:var(--ee-cyan,#22d3ee);color:#111827;font-weight:900}.danger{background:#7f1d1d;color:white}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}textarea{width:100%;min-height:70px;background:#0b1220;color:white;border:1px solid #334155;border-radius:9px;padding:9px}</style></head><body><main class="wrap"><a class="back" href="/owner">← OWNER CONTROL</a><h1>KingShot所有権サポート</h1><p class="muted">ゲーム内スクリーンショット等で本人確認した案件をここで処理します。移管時には旧リンクを解除し、申請者をADMIN_VERIFIEDとして公式認証します。不正利用が疑われる旧アカウントへの警告・停止判断は証拠を確認した上で別途行ってください。</p><div id="list" class="card">読み込み中…</div></main><script>
+  :root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif}.wrap{max-width:900px;margin:auto;padding:24px 16px}.back{color:#94a3b8}.card{margin-top:14px;padding:16px;border:1px solid #334155;border-radius:14px;background:#162238}.item{padding:14px;border:1px solid #334155;border-radius:12px;background:#0f1b30;margin-top:10px}.row{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.row>span:last-child{text-align:right;overflow-wrap:anywhere}.row a{color:var(--ee-cyan,#22d3ee)}.muted{color:#94a3b8;font-size:12px;line-height:1.6}.btn{padding:10px 12px;border:0;border-radius:9px;background:var(--ee-cyan,#22d3ee);color:#111827;font-weight:900}.danger{background:#7f1d1d;color:white}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}textarea{width:100%;min-height:70px;background:#0b1220;color:white;border:1px solid #334155;border-radius:9px;padding:9px}</style></head><body><main class="wrap"><a class="back" href="/owner">← OWNER CONTROL</a><h1>KingShot所有権サポート</h1><p class="muted">ゲーム内スクリーンショット等で本人確認した案件をここで処理します。移管時には旧リンクを解除し、申請者をADMIN_VERIFIEDとして公式認証します。不正利用が疑われる旧アカウントへの警告・停止判断は証拠を確認した上で別途行ってください。</p><div id="list" class="card">読み込み中…</div></main><script>
 (async function(){
  const list=document.getElementById("list");
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ // 表示名・@ユーザー名・Discord ID（タップで Discord のプロフィールを開く）。Google ログインの人は discord_id が google:… なのでリンクにしない。
+ function who(id,globalName,username){
+  const names=[globalName,username&&("@"+username)].filter(Boolean).map(esc).join(" ")||"-";
+  if(!id)return names;
+  const sid=String(id);
+  const idHtml=/^[0-9]{5,25}$/.test(sid)?"<a href='https://discord.com/users/"+sid+"' target='_blank' rel='noopener'>"+sid+"</a>":(sid.startsWith("google:")?"Googleログイン":esc(sid));
+  return "<b>"+names+"</b><br><span class='muted'>"+idHtml+"</span>";
+ }
  async function load(){
   const r=await fetch("/api/owner/player-link-support",{credentials:"same-origin",cache:"no-store"});
   const d=await r.json(); if(!r.ok||!d.ok) throw new Error(d.message||d.error||"取得失敗");
   if(!d.requests.length){list.innerHTML="<div class='muted'>未処理の所有権申請はありません。</div>";return;}
-  list.innerHTML=d.requests.map(x=>"<article class='item'><div class='row'><b>領主ID</b><b>"+esc(x.governor_id)+"</b></div><div class='row'><span>申請者 Discord ID</span><span>"+esc(x.requester_discord_id||"-")+"</span></div><div class='row'><span>既存登録 Discord ID</span><span>"+esc(x.conflicting_discord_id||"-")+"</span></div><div class='row'><span>プレイヤー</span><span>"+esc(x.nick_name||"-")+" / 王国 "+esc(x.kid||"-")+"</span></div><p class='muted'>問い合わせ番号: "+esc(x.request_id)+"</p><textarea id='note-"+esc(x.request_id)+"' placeholder='本人確認内容・判断理由'></textarea><div class='actions'><button class='btn' data-id='"+esc(x.request_id)+"' data-act='VERIFY_TRANSFER'>本人確認済み・移管＋公式認証</button><button class='btn danger' data-id='"+esc(x.request_id)+"' data-act='REJECT'>却下</button></div></article>").join("");
+  list.innerHTML=d.requests.map(x=>"<article class='item'><div class='row'><b>領主ID</b><b>"+esc(x.governor_id)+"</b></div><div class='row'><span>申請者</span><span>"+who(x.requester_discord_id,x.requester_global_name,x.requester_username)+"</span></div><div class='row'><span>今の登録者</span><span>"+who(x.conflicting_discord_id,x.conflicting_global_name,x.conflicting_username)+"</span></div><div class='row'><span>プレイヤー</span><span>"+esc(x.nick_name||"-")+" / 王国 "+esc(x.kid||"-")+"</span></div><p class='muted'>問い合わせ番号: "+esc(x.request_id)+"</p><textarea id='note-"+esc(x.request_id)+"' placeholder='本人確認内容・判断理由'></textarea><div class='actions'><button class='btn' data-id='"+esc(x.request_id)+"' data-act='VERIFY_TRANSFER'>本人確認済み・移管＋公式認証</button><button class='btn danger' data-id='"+esc(x.request_id)+"' data-act='REJECT'>却下</button></div></article>").join("");
  }
  // ボタンは data-id / data-act で受ける（onclick の文字列に引用符を重ねると壊れて、画面全体が「読み込み中…」で止まっていた・2026-12-10）。
  list.addEventListener("click",e=>{const b=e.target.closest("button[data-act]");if(b)window.resolve(b.dataset.id,b.dataset.act);});
