@@ -14,8 +14,15 @@ import { kvkMysticEmbed } from "./discord-embeds.js";
 import { enqueueKvkNotifications, kvkPublicOrigin, KVK_CURRENT_KINGDOM_SQL, KVK_LINKS_FROM_SQL } from "./kvk-discord.js";
 
 export const MYSTIC_STAGE_KEYS = Object.freeze(["coliseum", "forest_of_life", "crystal_cave", "knowledge_nexus", "molten_fort", "radiant_spire"]);
-export const KVK_MYSTIC_PER_RUN = 2;
-export const KVK_MYSTIC_DAILY_CAP = 600;
+// 全王国を毎日取り直す（主人の決定 2026-12-12「上位100人を取って1王国1行・毎日」）。5 分ごとに 9 王国＝1 日 約 2,600。
+export const KVK_MYSTIC_PER_RUN = 9;
+export const KVK_MYSTIC_DAILY_CAP = 3000;
+// 取ってからこの秒数たった王国は、もう一度取る（シーズン中 1 回だけ、をやめる）
+export const KVK_MYSTIC_REFRESH_SECONDS = 24 * 60 * 60;
+// 全部取り終えた後、残り（古くなった王国）を探し直すまでの間（探す処理は 1 回 約 7,000 行を読む）
+const KVK_MYSTIC_RECHECK_SECONDS = 60 * 60;
+// 1 回に取る人数（保存は今までどおり 1 王国 1 行の JSON。top・labels・top10 は上位 10 人のまま）
+export const KVK_MYSTIC_LIMIT = 100;
 // kvk_matchups は1対戦1行（kid < opponent）なので、両側の王国を対象にする。
 // 同じ対戦の2王国を続けて取り、比較がそろった組から順に出るようにする。
 // EagleEye ユーザーの王国・ウォッチ中の王国がいる対戦を先に。?1 = season, ?2 = 件数。
@@ -27,7 +34,7 @@ export const KVK_MYSTIC_TODO_SQL =
   "SELECT m.kid, m.kid, CASE WHEN m.kid IN (SELECT kid FROM pk) OR m.opponent IN (SELECT kid FROM pk) THEN 0 ELSE 1 END FROM kvk_matchups m WHERE m.season = ?1 " +
   "UNION ALL SELECT m.opponent, m.kid, CASE WHEN m.kid IN (SELECT kid FROM pk) OR m.opponent IN (SELECT kid FROM pk) THEN 0 ELSE 1 END FROM kvk_matchups m WHERE m.season = ?1 AND m.opponent IS NOT NULL) " +
   "SELECT x.kid FROM sides x LEFT JOIN kvk_mystic_summary s ON s.season = ?1 AND s.kid = x.kid " +
-  "WHERE s.kid IS NULL GROUP BY x.kid ORDER BY MIN(x.prio), MIN(x.pair), x.kid LIMIT ?2";
+  "WHERE s.kid IS NULL OR s.fetched_at < ?3 GROUP BY x.kid ORDER BY MIN(x.prio), MIN(x.pair), x.kid LIMIT ?2";
 const BREAKER_LIMIT = 5;
 // Same offsets / labels as KVK_MYSTIC_BOARDS in kvk.js (kept here to avoid a circular import).
 const OFFSETS = { mystic_trial: 0, coliseum: 10000, forest_of_life: 20000, crystal_cave: 30000, knowledge_nexus: 40000, molten_fort: 50000, radiant_spire: 60000 };
@@ -85,14 +92,21 @@ export function summarizeKingdomBoards(payload) {
     if (!key || out[key]) continue;
     const offset = OFFSETS[key] || 0;
     const items = rowsOf(w).filter(r => r && (r.governor_id != null || r.uid != null || r.nick_name != null))
-      .map(r => ({ v: Number(r.score ?? r.value) - offset, label: stageLabelOf(r) })).filter(x => Number.isFinite(x.v) && x.v >= 0).slice(0, 10);
+      .map(r => ({ v: Number(r.score ?? r.value) - offset, label: stageLabelOf(r) })).filter(x => Number.isFinite(x.v) && x.v >= 0).slice(0, KVK_MYSTIC_LIMIT);
     if (!items.length) continue;
-    const values = items.map(x => x.v);
-    const sorted = [...items].sort((a, b) => b.v - a.v);
+    const first10 = items.slice(0, 10);
+    const values = first10.map(x => x.v);
+    const sorted = [...first10].sort((a, b) => b.v - a.v);
     const top = sorted.map(x => x.v);
     out[key] = { top10: Math.round(values.reduce((a, b) => a + b, 0) / values.length * 10) / 10, best: top[0], count: values.length, top };
     // ゲームと同じ「60-7」表記（API が表示用ラベルを返す時だけ）。並びは top と同じ。
     if (sorted.some(x => x.label)) out[key].labels = sorted.map(x => x.label || null);
+    // 上位 100 人（2026-12-12）。今までの top・labels・top10・count（上位 10 人）は変えずに、別の欄に足す
+    if (items.length > 10) {
+      const all = [...items].sort((a, b) => b.v - a.v);
+      out[key].top100 = all.map(x => x.v);
+      if (all.some(x => x.label)) out[key].labels100 = all.map(x => x.label || null);
+    }
   }
   return out;
 }
@@ -122,22 +136,23 @@ export async function runKvkMysticCollection(env, { now = Math.floor(Date.now() 
   let season = null;
   try { season = Number(JSON.parse(matchupState?.value || "null")?.season); } catch {}
   if (!Number.isFinite(season)) return { skipped: true, reason: "NO_SEASON" };
-  // 今季の全王国を取り終えたら、次のシーズンまで残りの確認（1回約7,000行）もしない。
+  // 全王国を取り終えたら、しばらく（KVK_MYSTIC_RECHECK_SECONDS）残りの確認（1回約7,000行）をしない。
+  // 毎日取り直すので、シーズン中ずっと止めることはしない（2026-12-12）。
   const complete = await getState(db, "complete");
-  if (complete?.season === season) return { skipped: true, reason: "SEASON_COMPLETE", season };
+  if (complete?.season === season && now - Number(complete.at) < KVK_MYSTIC_RECHECK_SECONDS) return { skipped: true, reason: "SEASON_COMPLETE", season };
   const breaker = await getState(db, "breaker");
   if (breaker?.season === season && breaker?.open) return { skipped: true, reason: "BREAKER_OPEN", season };
   const today = await db.prepare("SELECT COUNT(*) AS n FROM kvk_mystic_summary WHERE fetched_at > ?").bind(now - 86400).first();
   if (Number(today?.n || 0) >= KVK_MYSTIC_DAILY_CAP) return { skipped: true, reason: "DAILY_CAP", season };
   // EagleEye ユーザーの王国・ウォッチ中の王国と、その対戦相手を先に取る（使われている比較から先に出す）。
-  const todo = (await db.prepare(KVK_MYSTIC_TODO_SQL).bind(season, perRun).all())?.results || [];
-  if (!todo.length) { await setState(db, "complete", { season }, now); return { skipped: true, reason: "SEASON_COMPLETE", season }; }
+  const todo = (await db.prepare(KVK_MYSTIC_TODO_SQL).bind(season, perRun, now - KVK_MYSTIC_REFRESH_SECONDS).all())?.results || [];
+  if (!todo.length) { await setState(db, "complete", { season, at: now }, now); return { skipped: true, reason: "SEASON_COMPLETE", season }; }
   const summary = { season, fetched: 0, empty: 0, failed: 0 };
   let emptyStreak = Number(breaker?.season === season ? breaker.emptyStreak || 0 : 0);
   for (const { kid } of todo) {
     let status = "OK", boards = null;
     try {
-      const collected = await collect(env, { path: `/kingdoms/${encodeURIComponent(kid)}`, endpoint: "/kingdoms/:kid?include=boards", targetType: "KINGDOM", targetId: String(kid), purpose: "KVK_MYSTIC_BOARDS", reserveKeys: BACKGROUND_KEY_RESERVE, query: { include: "boards", limit: 10 }, timeoutMs: 15000, maxRetries: 1 });
+      const collected = await collect(env, { path: `/kingdoms/${encodeURIComponent(kid)}`, endpoint: "/kingdoms/:kid?include=boards", targetType: "KINGDOM", targetId: String(kid), purpose: "KVK_MYSTIC_BOARDS", reserveKeys: BACKGROUND_KEY_RESERVE, query: { include: "boards", limit: KVK_MYSTIC_LIMIT }, timeoutMs: 15000, maxRetries: 1 });
       const payload = collected?.result?.data ?? collected?.result ?? collected;
       boards = summarizeKingdomBoards(payload);
       if (!MYSTIC_STAGE_KEYS.some(k => boards[k])) { status = "EMPTY"; summary.empty++; emptyStreak++; }
@@ -222,7 +237,7 @@ export async function ensureKingdomMysticCurrent(db) {
 export async function fetchAndStoreKingdomMystic(env, kid, { now = Math.floor(Date.now() / 1000), collect = collectMightPulseThroughGuards } = {}) {
   let status = "OK", boards = null;
   try {
-    const collected = await collect(env, { path: `/kingdoms/${encodeURIComponent(kid)}`, endpoint: "/kingdoms/:kid?include=boards", targetType: "KINGDOM", targetId: String(kid), purpose: "PUBLIC_KINGDOM_MYSTIC", reserveKeys: BACKGROUND_KEY_RESERVE, query: { include: "boards", limit: 10 }, timeoutMs: 15000, maxRetries: 1 });
+    const collected = await collect(env, { path: `/kingdoms/${encodeURIComponent(kid)}`, endpoint: "/kingdoms/:kid?include=boards", targetType: "KINGDOM", targetId: String(kid), purpose: "PUBLIC_KINGDOM_MYSTIC", reserveKeys: BACKGROUND_KEY_RESERVE, query: { include: "boards", limit: KVK_MYSTIC_LIMIT }, timeoutMs: 15000, maxRetries: 1 });
     boards = summarizeKingdomBoards(collected?.result?.data ?? collected?.result ?? collected);
     if (!MYSTIC_STAGE_KEYS.some(k => boards[k])) status = "EMPTY";
   } catch (error) {

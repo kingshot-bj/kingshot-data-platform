@@ -60,7 +60,7 @@ test("月1回の秘境の試練：1回の呼び出しで6種類を取り、保�
   const payload = { data: { boards: { coliseum: [{ governor_id: "1", score: 10597 }, { governor_id: "2", score: 10500 }] } } };
   let opts = null;
   assert.equal(await fetchAndStoreKingdomMystic(env, 154, { now: 100, collect: async (_e, o) => { opts = o; return { result: payload }; } }), "OK");
-  assert.deepEqual(opts.query, { include: "boards", limit: 10 });
+  assert.deepEqual(opts.query, { include: "boards", limit: 100 });
   assert.equal(opts.purpose, "PUBLIC_KINGDOM_MYSTIC");
   assert.equal(saved[0][0], 154);
   assert.equal(JSON.parse(saved[0][2]).coliseum.best, 597, "オフセット（10000）を引いた値");

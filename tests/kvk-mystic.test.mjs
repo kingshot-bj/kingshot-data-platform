@@ -47,14 +47,14 @@ function fakeDb(state) {
 
 test("collector: one call per kingdom with include=boards, normal keys, capped per run", async () => {
   resetKvkMysticSchemaCache();
-  const state = { saved: [], todo: [1524, 1523, 1001] };
+  const state = { saved: [], todo: Array.from({ length: KVK_MYSTIC_PER_RUN + 3 }, (_, i) => 1000 + i) };
   const calls = [];
   const collect = async (env, opts) => { calls.push(opts); return { result: { data: { boards: [{ key: "coliseum", entries: [{ governor_id: 1, score: 10020 }] }] } } }; };
   const r = await runKvkMysticCollection({ DB: fakeDb(state) }, { collect, now: 100 });
   assert.equal(calls.length, KVK_MYSTIC_PER_RUN);
-  assert.deepEqual(calls[0].query, { include: "boards", limit: 10 });
+  assert.deepEqual(calls[0].query, { include: "boards", limit: 100 });
   assert.ok(!("mightyOnly" in calls[0]), "normal keys");
-  assert.equal(r.fetched, 2);
+  assert.equal(r.fetched, KVK_MYSTIC_PER_RUN);
   assert.equal(state.saved[0][2], "OK");
 });
 
@@ -69,7 +69,7 @@ test("collector: breaker stops after repeated responses without Mystic boards; d
   assert.equal(r.reason, "BREAKER_OPEN");
   assert.equal(called, 0);
   resetKvkMysticSchemaCache();
-  const capped = await runKvkMysticCollection({ DB: fakeDb({ saved: [], todo: [1], today: 600 }) }, { collect: async () => { called++; }, now: 300 });
+  const capped = await runKvkMysticCollection({ DB: fakeDb({ saved: [], todo: [1], today: 3000 }) }, { collect: async () => { called++; }, now: 300 });
   assert.equal(capped.reason, "DAILY_CAP");
   assert.equal(called, 0);
 });
@@ -99,7 +99,8 @@ test("取得順：対戦の両側の王国を取り、ユーザー・ウォッ�
   assert.match(KVK_MYSTIC_TODO_SQL, /UNION SELECT kid FROM kingdom_watchlists WHERE enabled = 1/);
   assert.match(KVK_MYSTIC_TODO_SQL, /UNION ALL SELECT m\.opponent, m\.kid,/, "1対戦1行なので相手側（opponent）も対象にする");
   assert.match(KVK_MYSTIC_TODO_SQL, /ORDER BY MIN\(x\.prio\), MIN\(x\.pair\), x\.kid LIMIT \?2/, "同じ対戦の2王国を続けて取る");
-  assert.doesNotMatch(KVK_MYSTIC_TODO_SQL.replace(/\?[12]/g, ""), /\?/, "season(?1) と件数(?2) だけ");
+  assert.match(KVK_MYSTIC_TODO_SQL, /WHERE s\.kid IS NULL OR s\.fetched_at < \?3/, "取ってから 1 日たった王国も取り直す");
+  assert.doesNotMatch(KVK_MYSTIC_TODO_SQL.replace(/\?[123]/g, ""), /\?/, "season(?1)・件数(?2)・取り直しの境目(?3) だけ");
 });
 
 test("KvK画面はラベルがあれば「60-7」で表示する", async () => {
@@ -114,13 +115,15 @@ test("取得順のSQLを実際のSQLiteで実行：相手側も取り、ユー�
   try { ({ DatabaseSync } = await import("node:sqlite")); } catch { t.skip("node:sqlite がない環境"); return; }
   const { KVK_MYSTIC_TODO_SQL } = await import("../src/kvk-mystic.js");
   const db = new DatabaseSync(":memory:");
-  db.exec("CREATE TABLE user_player_links(user_id, governor_id, kingdom_id, status); CREATE TABLE players(governor_id, kid); CREATE TABLE kingdom_watchlists(kid, enabled); CREATE TABLE kvk_matchups(season, kid, opponent); CREATE TABLE kvk_mystic_summary(season, kid, status);");
+  db.exec("CREATE TABLE user_player_links(user_id, governor_id, kingdom_id, status); CREATE TABLE players(governor_id, kid); CREATE TABLE kingdom_watchlists(kid, enabled); CREATE TABLE kvk_matchups(season, kid, opponent); CREATE TABLE kvk_mystic_summary(season, kid, status, fetched_at);");
   db.exec("INSERT INTO user_player_links VALUES (1, 'g', 1524, 'ACTIVE'); INSERT INTO players VALUES ('g', 1524);");
   db.exec("INSERT INTO kvk_matchups VALUES (23, 1, 118), (23, 2, 189), (23, 1523, 1524), (23, 5, NULL), (22, 7, 8);");
-  db.exec("INSERT INTO kvk_mystic_summary VALUES (23, 1, 'OK'), (23, 1523, 'OK');");
-  const kids = db.prepare(KVK_MYSTIC_TODO_SQL).all(23, 10).map(r => r.kid);
+  db.exec("INSERT INTO kvk_mystic_summary VALUES (23, 1, 'OK', 1000), (23, 1523, 'OK', 1000);");
+  const kids = db.prepare(KVK_MYSTIC_TODO_SQL).all(23, 10, 500).map(r => r.kid);
   assert.deepEqual(kids, [1524, 118, 2, 189, 5]);
-  assert.deepEqual(db.prepare(KVK_MYSTIC_TODO_SQL).all(23, 2).map(r => r.kid), [1524, 118]);
+  assert.deepEqual(db.prepare(KVK_MYSTIC_TODO_SQL).all(23, 2, 500).map(r => r.kid), [1524, 118]);
+  // 1 日たった王国（fetched_at 1000 < 境目 2000）は、もう一度取る対象に戻る
+  assert.deepEqual(db.prepare(KVK_MYSTIC_TODO_SQL).all(23, 10, 2000).map(r => r.kid), [1523, 1524, 1, 118, 2, 189, 5]);
 });
 
 test("数値から「章-ステージ」：1章10ステージ（APIラベルと一致）", async () => {
@@ -130,15 +133,30 @@ test("数値から「章-ステージ」：1章10ステージ（APIラベルと�
   assert.equal(stageLabelFromValue(null), null);
 });
 
-test("今季の全王国を取り終えたら、次のシーズンまで残りの確認もしない", async () => {
+test("全王国を取り終えたら 1 時間は残りの確認をしない。その後は 1 日たった王国を取り直す", async () => {
   resetKvkMysticSchemaCache();
   const state = { saved: [], todo: [] };
   let called = 0;
   const r1 = await runKvkMysticCollection({ DB: fakeDb(state) }, { collect: async () => { called++; }, now: 100 });
   assert.equal(r1.reason, "SEASON_COMPLETE");
-  assert.deepEqual(state.kv.complete, { season: 23 });
+  assert.deepEqual(state.kv.complete, { season: 23, at: 100 });
   state.todo = [1];
   const r2 = await runKvkMysticCollection({ DB: fakeDb(state) }, { collect: async () => { called++; }, now: 200 });
   assert.equal(r2.reason, "SEASON_COMPLETE");
   assert.equal(called, 0);
+  const r3 = await runKvkMysticCollection({ DB: fakeDb(state) }, { collect: async () => { called++; return { result: { data: { boards: [{ key: "coliseum", entries: [{ governor_id: 1, score: 10020 }] }] } } }; }, now: 100 + 3601 });
+  assert.equal(r3.fetched, 1);
+  assert.equal(called, 1);
+});
+
+test("上位 100 人を top100 に持ち、今までの top・top10（上位 10 人）は変えない", () => {
+  const entries = Array.from({ length: 30 }, (_, i) => ({ governor_id: i + 1, score: 10000 + 300 - i }));
+  const s = summarizeKingdomBoards({ boards: [{ key: "coliseum", entries }] });
+  assert.equal(s.coliseum.top.length, 10);
+  assert.equal(s.coliseum.count, 10);
+  assert.equal(s.coliseum.top10, 295.5);
+  assert.equal(s.coliseum.top100.length, 30);
+  assert.equal(s.coliseum.top100[29], 271);
+  const few = summarizeKingdomBoards({ boards: [{ key: "coliseum", entries: entries.slice(0, 3) }] });
+  assert.equal(few.coliseum.top100, undefined, "10 人以下なら top100 は持たない（top と同じ）");
 });
