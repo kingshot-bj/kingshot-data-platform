@@ -3,6 +3,7 @@
 // ・上位N人（3／10／20／30／全員）の合計・平均、上位どうしの並び、戦力帯ごとの人数。最初は上位3人。
 // ・数字はメンバー表の「戦力（総合）」。聖剣のマッチングは部隊戦闘力なので「目安」と書く。勝敗の予想はしない。
 
+import { POWER_STAT_KEYS, POWER_STAT_LABELS } from "./player-power-stats.js";
 export const ALLIANCE_COMPARE_MAX = 4;
 export const ALLIANCE_COMPARE_TOP_OPTIONS = Object.freeze([3, 10, 20, 30, 0]); // 0 = 全員
 export const ALLIANCE_COMPARE_DEFAULT_TOP = 3;
@@ -124,11 +125,13 @@ export function renderAllianceComparePage({ alliances = [], targets = [], top = 
     return `<div class="ac-in"><input name="kid" inputmode="numeric" pattern="\\d*" placeholder="王国番号" value="${esc(t.kid || "")}" aria-label="王国番号${i + 1}"><input name="tag" placeholder="同盟タグ" value="${esc(t.tag || "")}" aria-label="同盟タグ${i + 1}"></div>`;
   }).join("");
   const missing = alliances.filter(a => a.error).map(a => `王国${esc(a.kid)}の「${esc(a.tag)}」`).join("・");
-  const data = found.map(a => ({ kid: a.kid, abbr: a.abbr, name: a.name, power: a.power, power_rank: a.power_rank, observedAt: a.observedAt, fetched: a.fetched, status: a.status, members: a.members, mystic: a.mystic || null, me: a.me || null }));
+  const data = found.map(a => ({ kid: a.kid, abbr: a.abbr, name: a.name, power: a.power, power_rank: a.power_rank, observedAt: a.observedAt, fetched: a.fetched, status: a.status, members: a.members, mystic: a.mystic || null, me: a.me || null, ps: a.powerStats || null }));
   const mysticBoardsJson = JSON.stringify(MYSTIC_COMPARE_BOARDS);
   const dataJson = JSON.stringify(data).replace(/</g, "\\u003c");
   const topJson = JSON.stringify(ALLIANCE_COMPARE_TOP_OPTIONS.includes(top) ? top : ALLIANCE_COMPARE_DEFAULT_TOP);
   const bandsJson = JSON.stringify(POWER_BANDS);
+  // 総力の内訳（MightPulse の power stats・player-power-stats.js）：項目の順と名前
+  const psJson = JSON.stringify(POWER_STAT_KEYS.map(k => [k, POWER_STAT_LABELS[k]]));
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>同盟比較 | EagleEye</title><style>
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--ee-bg,#0a1424);color:var(--ee-text,#e8f3ff)}.wrap{max-width:980px;margin:0 auto;padding:18px 16px 110px}
 h1{font-size:22px;margin:6px 0 4px}.lead{font-size:13px;color:var(--ee-subtext,#91a7bf);margin:0 0 12px;line-height:1.6}a{color:var(--ee-cyan,#22d3ee)}
@@ -153,7 +156,7 @@ ${found.length >= 2 ? `<section class="card"><div class="tops" id="acTops" role=
 <script id="acData" type="application/json">${dataJson}</script>
 <script>(function(){
 var A=JSON.parse(document.getElementById("acData").textContent||"[]");if(A.length<2)return;
-var BANDS=${bandsJson},MB=${mysticBoardsJson},MT=${MYSTIC_TOP},cur=${topJson},body=document.getElementById("acBody"),tops=document.getElementById("acTops");
+var BANDS=${bandsJson},PS=${psJson},MB=${mysticBoardsJson},MT=${MYSTIC_TOP},cur=${topJson},body=document.getElementById("acBody"),tops=document.getElementById("acTops");
 function e(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function cp(v){var n=Number(v);if(!isFinite(n)||v===null)return "—";var a=Math.abs(n);if(a>=1e9)return (n/1e9).toFixed(a>=1e10?1:2).replace(/\\.?0+$/,"")+"B";if(a>=1e6)return (n/1e6).toFixed(1).replace(/\\.0$/,"")+"M";if(a>=1e3)return (n/1e3).toFixed(1).replace(/\\.0$/,"")+"K";return String(Math.round(n))}
 function known(a){return (a.members||[]).filter(function(m){return m.power!==null&&isFinite(Number(m.power))}).map(function(m){return Object.assign({},m,{power:Number(m.power)})}).sort(function(x,y){return y.power-x.power})}
@@ -171,6 +174,7 @@ h+=MB.map(function(b){var rows=[];A.forEach(function(a,ai){P[ai].forEach(functio
 rows.sort(function(x,y){return (y.v==null?-1:y.v)-(x.v==null?-1:x.v)});
 return "<table class=\\"tbl mys\\"><colgroup><col style=\\"width:3em\\"><col><col style=\\"width:34%\\"></colgroup><thead><tr><th colspan=\\"3\\">"+e(b[1])+"</th></tr></thead><tbody>"+rows.map(function(r,i){var val=r.v==null?r.miss:(b[2]?(stg(r.v,b[2])||"—"):r.v.toLocaleString("ja-JP"));return "<tr><th>"+(r.v==null?"":"<span class=\\"ord\\">"+(i+1)+"</span>")+"</th><td class=\\"who"+(r.m.me?" me":"")+"\\" style=\\"border-left:4px solid "+COL[r.ai%4]+"\\"><span class=\\"mem\\">"+(r.m.me?"<b class=\\"you\\">あなた</b> ":"")+e(r.m.name)+"<small>"+e(A[r.ai].abbr||"")+" · "+cp(r.m.power)+"</small></span></td><td class=\\""+(i===0&&r.v!=null?"best":"")+(r.v==null?" dim":"")+"\\">"+e(val)+(r.rk?"<small class=\\"krk\\">王国内"+e(r.rk)+"位</small>":"")+(r.m.me&&A[r.ai].mystic&&A[r.ai].mystic.full&&r.v!=null?"<small class=\\"krk mepos\\">"+mePos(r.ai,b[0],r.v)+"</small>":"")+"</td></tr>"}).join("")+"</tbody></table>"}).join("");
 return h+"<p class=\\"note\\">各同盟の戦力上位"+MT+"人を集めて、ステージごとに進んでいる順に並べています（左の数字は並び順、「王国内◯位」がその人の王国での本当の順位です。「あなた」には、自分の同盟の中での順位と、相手の同盟に入ったら何位くらいかも出します）。値は各王国のランキング（上位100人）の最高クリアステージ（章-ステージ）です。「100位圏外」はその王国のランキングに入っていない人、「取得中」はいま取りに行っているところです（少し待って開き直すと出ます）。</p>"}
+function breakdown(T,label){if(!A.some(function(a){return a.ps}))return "";var cover=T.map(function(t,i){var ps=A[i].ps||{};return t.filter(function(m){return ps[String(m.id)]}).length});if(!cover.some(function(c){return c>0}))return "";var h="<h2 style=\\"margin-top:14px\\">総力の内訳（"+e(label)+"の合計）</h2><table class=\\"tbl\\"><tbody>";PS.forEach(function(p){var vals=T.map(function(t,i){var ps=A[i].ps||{},sum=0,n=0;t.forEach(function(m){var x=ps[String(m.id)];if(x&&x[p[0]]!=null){sum+=Number(x[p[0]]);n++}});return n?sum:null});if(vals.every(function(v){return v==null}))return;h+=row(p[1],vals,cp)});h+=row("内訳が分かる人",T.map(function(t,i){return cover[i]+"/"+t.length}),function(v){return e(v)+"人"});return h+"</tbody></table><p class=\\"note\\">「最新を取得」で、内訳が無い・古いメンバーの分も取ります（1人1回分）。内訳がある人の数が違うときは合計も比べにくくなります。</p>"}
 function render(){
 tops.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",Number(b.dataset.n)===cur)});
 var K=A.map(known),T=K.map(function(k){return cur>0?k.slice(0,cur):k});
@@ -186,6 +190,7 @@ row(label+"の平均",T.map(function(t){return t.length?t.reduce(function(s,m){r
 var n=Math.max.apply(null,T.map(function(t){return t.length}));
 if(n>0){h+="<h2 style=\\"margin-top:14px\\">"+e(label)+"どうし</h2><table class=\\"tbl\\"><tbody>";for(var i=0;i<n;i++){var ms=T.map(function(t){return t[i]||null}),ps=ms.map(function(m){return m?m.power:null}),ok=ps.filter(function(v){return v!==null}),best=ok.length>1?Math.max.apply(null,ok):null;h+="<tr><th>"+(i+1)+"位</th>"+ms.map(function(m){return "<td class=\\""+(m&&best!==null&&m.power===best&&ok.filter(function(v){return v===best}).length===1?"best":"")+"\\">"+(m?"<span class=\\"mem\\">"+e(m.name)+"<small>"+cp(m.power)+(m.roleLabel?" · "+e(m.roleLabel):"")+"</small></span>":"—")+"</td>"}).join("")+"</tr>"}h+="</tbody></table>"}
 h+="<h2 style=\\"margin-top:14px\\">戦力帯ごとの人数（全員）</h2><table class=\\"tbl\\"><tbody>"+BANDS.map(function(b,bi){return row(b[1],K.map(function(k){return k.filter(function(m){return BANDS.findIndex(function(x){return m.power>=x[0]})===bi}).length}),function(v){return e(v)+"人"})}).join("")+"</tbody></table>";
+h+=breakdown(T,label);
 h+=mystic();
 h+="<p class=\\"note\\">メンバー表の時点："+A.map(function(a){return e(a.abbr)+" "+at(a.observedAt)+(a.fetched?"（今取得）":"")}).join(" ／ ")+"</p>";
 body.innerHTML=h}
