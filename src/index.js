@@ -114,6 +114,7 @@ import { registerUserMightPulseApiKey, normalizeMightPulseApiKey, getAdvancedEli
 import { joinDiscordSupportGuild, getDiscordConfigCheck } from "./discord-oauth.js";
 import { handleGuestSupportApi, renderGuestSupportPage, handleSupportApi, handleSupportContextApi, handleSupportMembershipApi, handleSupportInteraction, registerSupportCommands, SUPPORT_CATALOG } from "./discord-support.js";
 import { normalizeCompareGovernorIds, buildPlayerCompareSeries, extractOptionalPlayerAssets } from "./player-compare.js";
+import { runMightPulseUpdates } from "./mightpulse-updates.js";
 import { loadPowerStats, stalePowerStatIds, fetchPowerStats, powerStatLeaderboardEntries, loadPowerStatsGrowth, renderPowerStatsSection, runPowerStatsDailyRefresh } from "./player-power-stats.js";
 import { handleApiRawDataApi, handleApiRawHistoryApi, renderApiRawDataPage } from "./api-raw-inspector.js";
 import { renderAdminDataCoveragePage } from "./admin-data-coverage.js";
@@ -5447,6 +5448,8 @@ const worker = {
     }
     // 総力の内訳：登録者を1日1回取り直して記録する（伸びを出すため・1回あたり100人まで・player-power-stats.js）
     executionContext.waitUntil(runPowerStatsDailyRefresh(env).catch(error => console.error("player_power_stats_daily_failed", error?.message || error)));
+    // MightPulse の更新のお知らせ：Discord から取り込み、Actions で Claude に活用を判断させる（mightpulse-updates.js）
+    executionContext.waitUntil(runMightPulseUpdates(env).catch(error => console.error("mightpulse_updates_failed", error?.message || error)));
     // ギフトコード：30分に1回、2つの公開リストから新しいコードを探す（gift-codes.js・Issue #451）
     try {
       await runGiftCodeDiscovery(env);
