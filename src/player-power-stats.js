@@ -20,6 +20,7 @@ export const POWER_STAT_OWN_KEYS = Object.freeze({ hero_power: "ps_hero", hero_g
 
 export const POWER_STATS_STALE_SECONDS = 6 * 3600;   // 画面を開いたとき、これより古ければ裏で取り直す
 export const POWER_STATS_DAILY_SECONDS = 20 * 3600;  // 毎日の記録：これより古い登録者を取り直す
+export const POWER_STATS_QUEUE_RETRY_SECONDS = 2 * 3600;
 export const POWER_STATS_HISTORY_DAYS = 90;
 const BATCH = 50;
 
@@ -46,14 +47,14 @@ export async function savePowerStats(db, entries, now = Math.floor(Date.now() / 
     if (!stats || !/^\d{3,20}$/.test(id)) continue;
     const at = Number(e.stats?.updated_at) ? Math.floor(Number(e.stats.updated_at)) : now;
     const json = JSON.stringify(stats);
-    stmts.push(db.prepare("INSERT INTO player_power_stats (governor_id, kid, stats_json, stats_updated_at, fetched_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(governor_id) DO UPDATE SET kid = excluded.kid, stats_json = excluded.stats_json, stats_updated_at = excluded.stats_updated_at, fetched_at = excluded.fetched_at").bind(id, Number(e.kid) || null, json, at, now));
+    stmts.push(db.prepare("INSERT INTO player_power_stats (governor_id, kid, stats_json, stats_updated_at, fetched_at, queued_at) VALUES (?, ?, ?, ?, ?, NULL) ON CONFLICT(governor_id) DO UPDATE SET kid = excluded.kid, stats_json = excluded.stats_json, stats_updated_at = excluded.stats_updated_at, fetched_at = excluded.fetched_at, queued_at = NULL").bind(id, Number(e.kid) || null, json, at, now));
     stmts.push(db.prepare("INSERT INTO player_power_stats_daily (governor_id, day, stats_json, stats_updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(governor_id, day) DO UPDATE SET stats_json = excluded.stats_json, stats_updated_at = excluded.stats_updated_at").bind(id, dayOf(at), json, at));
   }
   // 内訳がまだ無い人（MightPulse が初めて集めているところ）：10分後に取り直せるよう、取りに行った時刻を少し古くして残す。
   // 内訳が前にあった人の値は消さない（fetched_at だけ）。
   for (const e of entries) {
     const id = String(e.governor_id ?? "").trim();
-    if (!normalizePowerStats(e.stats) && /^\d{3,20}$/.test(id)) stmts.push(db.prepare("INSERT INTO player_power_stats (governor_id, kid, stats_json, stats_updated_at, fetched_at) VALUES (?, ?, NULL, NULL, ?) ON CONFLICT(governor_id) DO UPDATE SET fetched_at = excluded.fetched_at").bind(id, Number(e.kid) || null, now - POWER_STATS_STALE_SECONDS + 600));
+    if (!normalizePowerStats(e.stats) && /^\d{3,20}$/.test(id)) stmts.push(db.prepare("INSERT INTO player_power_stats (governor_id, kid, stats_json, stats_updated_at, fetched_at, queued_at) VALUES (?, ?, NULL, NULL, ?, ?) ON CONFLICT(governor_id) DO UPDATE SET fetched_at = excluded.fetched_at, queued_at = CASE WHEN player_power_stats.stats_json IS NULL THEN COALESCE(player_power_stats.queued_at, excluded.queued_at) ELSE player_power_stats.queued_at END").bind(id, Number(e.kid) || null, now - POWER_STATS_STALE_SECONDS + 600, now));
   }
   if (stmts.length) await db.batch(stmts);
   return stmts.length;
@@ -154,6 +155,11 @@ export async function runPowerStatsDailyRefresh(env, { now = Math.floor(Date.now
   ).bind(now - POWER_STATS_DAILY_SECONDS, now - POWER_STATS_STALE_SECONDS, maxPerRun).all().catch(() => ({ results: [] }));
   // 古い記録を消す（90日より前・1時間に1回）
   if (Math.floor(now / 60) % 60 < 5) await env.DB.prepare("DELETE FROM player_power_stats_daily WHERE day < ?").bind(dayOf(now - POWER_STATS_HISTORY_DAYS * 86400)).run().catch(() => {});
-  if (!results.length) return { refreshed: 0 };
-  return fetch(env, results.map(r => String(r.id)), { purpose: "PLAYER_POWER_STATS_DAILY", reserveKeys: 2 });
+  // 予約中（MightPulse がまだ集めていない）の人：予約から2時間のあいだ、10分おきに取り直す（同盟比較・6人比較などで初めて調べた人）
+  const { results: queued = [] } = await env.DB.prepare(
+    "SELECT governor_id AS id FROM player_power_stats WHERE stats_json IS NULL AND queued_at > ? AND fetched_at < ? ORDER BY queued_at LIMIT ?"
+  ).bind(now - POWER_STATS_QUEUE_RETRY_SECONDS, now - POWER_STATS_STALE_SECONDS, maxPerRun).all().catch(() => ({ results: [] }));
+  const ids = [...new Set([...queued, ...results].map(r => String(r.id)))].slice(0, maxPerRun);
+  if (!ids.length) return { refreshed: 0 };
+  return fetch(env, ids, { purpose: "PLAYER_POWER_STATS_DAILY", reserveKeys: 2 });
 }
