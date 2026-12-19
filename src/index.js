@@ -143,7 +143,7 @@ import { handlePageViewBeacon, pageViewBeaconScript, isLikelyBot, loadGrowth, he
 import { handleSystemEventQueue } from "./system-event-queue.js";
 import { archiveSystemEventLog } from "./retention.js";
 import { runKingdomDiscordNotifications } from "./discord-notifications.js";
-import { EAGLEEYE_NAV_CSS, EAGLEEYE_DRAWER_INIT, renderEagleEyeOtherMenu, renderEagleEyeNavigation, EAGLEEYE_BJNYAN, EAGLEEYE_UI_TOKENS, EAGLEEYE_THEME_BASE_CSS, EAGLEEYE_ROLE_AVATAR_CSS, normalizeAllianceRole, normalizeLegacyPalette, EAGLEEYE_LIGHT_TOKENS_CSS } from "./eagleeye-ui.js";
+import { EAGLEEYE_NAV_CSS, EAGLEEYE_DRAWER_INIT, renderEagleEyeOtherMenu, renderEagleEyePublicMenu, renderEagleEyeNavigation, EAGLEEYE_BJNYAN, EAGLEEYE_UI_TOKENS, EAGLEEYE_THEME_BASE_CSS, EAGLEEYE_ROLE_AVATAR_CSS, normalizeAllianceRole, normalizeLegacyPalette, EAGLEEYE_LIGHT_TOKENS_CSS } from "./eagleeye-ui.js";
 
 async function runDiagnosticHealthChecks(env) {
   if (!env?.DB) return;
@@ -5874,13 +5874,15 @@ function applyEagleEyeTheme(html) {
     html = lastMain >= 0 ? html.slice(0, lastMain) + footer + html.slice(lastMain) : html.replace("</body>", footer + "</body>");
   }
   if (!isLoginRequiredPage && !isEnglishPage && !html.includes('class="ee-nav') && !html.includes('class="ee-global-nav')) {
+    // 検索に載せる公開ページ（canonical のあるページ）は、ログインなしで読めるページのメニューにする（2026-12-19 AdSense）
+    const isPublicPage = html.includes('rel="canonical"');
     const sharedNav = `
-${renderEagleEyeNavigation({ badgeId: "globalNavBadge" })}
+${renderEagleEyeNavigation({ badgeId: "globalNavBadge", publicPage: isPublicPage })}
 <div class="ee-global-nav-drawer" aria-hidden="true">
   <section class="ee-global-nav-panel" role="dialog" aria-modal="true" aria-label="その他の機能">
     <div class="ee-global-nav-panel-head"><strong>その他の機能</strong><button type="button" data-close>閉じる ×</button></div>
     <div class="ee-global-nav-links">
-      ${renderEagleEyeOtherMenu({ auth: null, includeAccount: false, compact: false })}
+      ${isPublicPage ? renderEagleEyePublicMenu() : renderEagleEyeOtherMenu({ auth: null, includeAccount: false, compact: false })}
     </div>
   </section>
 </div>

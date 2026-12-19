@@ -282,16 +282,34 @@ ${kingdomDataNote({ total: data.insights?.total })}`;
     ]
   };
   // データがまだない王国は検索に載せない（ページは見られる）。
-  const noindex = (!latest && !players.length) || isThinKingdom({ age: data.age, hasMystic: Boolean(data.mystic?.stages?.length) });
+  const noindex = (!latest && !players.length) || isThinKingdom({ age: data.age, hasMystic: Boolean(data.mystic?.stages?.length), powerRank: data.insights?.powerRank ?? null });
   return shell({ title, description, canonical, body, jsonLd, origin, noindex });
 }
 
 // 中身が薄い王国ページ（開設60日未満で、秘境の試練の記録もない王国）は検索に載せない（ページは見られる）。
 // 開設直後の王国は、分析・この30日の動き・秘境の試練・タイムラインが出せず、どの王国も同じ文面に近くなるため（2026-12-02・AdSense の審査対応）。
 // noindex のページは canonical を出さないので、広告タグも入らない（adsense.js）。サイトマップも同じ条件で外す。
+// 2026-12-19 AdSense の再不合格（有用性の低いコンテンツ）への対応：同じ形で機械的に作る王国ページ（約2,000）が、手書きの
+// 記事・レポート（約30）を数で圧倒していた。検索に載せる王国は、総力の上位 INDEXABLE_KINGDOM_TOP までに絞る（ページは見られる。
+// 下位の王国は noindex で広告も入らない）。全王国の集計が読めず順位が分からないときは、今までの条件だけで決める。
 export const THIN_KINGDOM_MIN_AGE = 60;
-export function isThinKingdom({ age = null, hasMystic = false } = {}) {
+export const INDEXABLE_KINGDOM_TOP = 300;
+export function isThinKingdom({ age = null, hasMystic = false, powerRank = null } = {}) {
+  if (powerRank != null && Number(powerRank) > INDEXABLE_KINGDOM_TOP) return true;
   return !hasMystic && !(age != null && Number(age) >= THIN_KINGDOM_MIN_AGE);
+}
+
+// 総力の順位（大きい方が上。同じ値は同じ順位）。総力が無い王国は null。
+function powerRanks(stats) {
+  const powers = stats.map(r => r.power).filter(v => v != null).sort((a, b) => b - a);
+  const out = new Map();
+  for (const r of stats) {
+    if (r.power == null) continue;
+    let lo = 0, hi = powers.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (powers[mid] > r.power) lo = mid + 1; else hi = mid; }
+    out.set(r.kid, lo + 1);
+  }
+  return out;
 }
 
 // サイトマップに載せる王国：薄い王国を除く。全王国の集計・秘境の試練はどちらも isolate と共有キャッシュで覚えている値を使う
@@ -304,7 +322,9 @@ export async function loadIndexableKingdomIds(db) {
   ]);
   if (!stats || !mystic?.map) return kids;
   const ageByKid = new Map(stats.map(r => [r.kid, r.age]));
-  return kids.filter(kid => !isThinKingdom({ age: ageByKid.get(kid) ?? null, hasMystic: mystic.map.has(kid) }));
+  const rankByKid = powerRanks(stats);
+  // 総力が分からない王国は順位の外（上位に入っていない）とみなして外す
+  return kids.filter(kid => !isThinKingdom({ age: ageByKid.get(kid) ?? null, hasMystic: mystic.map.has(kid), powerRank: rankByKid.get(kid) ?? INDEXABLE_KINGDOM_TOP + 1 }));
 }
 
 export async function loadPublicKingdomIds(db) {
