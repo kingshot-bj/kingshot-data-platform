@@ -22,6 +22,14 @@ test("鍵の判定：付いていない・違う・短いときは今までど�
   assert.equal(ok.role, "OWNER"); assert.equal(ok.user_id, "claude-agent");
 });
 
+test("CLAUDE_AGENT_TOKEN でも Claude 用の鍵として通る（AGENT_USER）。空なら通らない", () => {
+  const C = "c".repeat(40);
+  const ok = agentTokenState(req("/swordland/refresh-events", "POST", C), { CLAUDE_AGENT_TOKEN: C });
+  assert.equal(ok.role, "OWNER"); assert.equal(ok.user_id, "claude-agent");
+  assert.equal(agentTokenState(req("/swordland/refresh-events", "POST", C), { CLAUDE_AGENT_TOKEN: "" }), undefined);
+  assert.equal(agentTokenState(req("/api/owner/users/role", "POST", C), { CLAUDE_AGENT_TOKEN: C }), null);
+});
+
 test("回数制限：1時間300回まで", () => {
   resetAgentRate();
   const t = Date.parse("2026-11-09T00:00:00Z");

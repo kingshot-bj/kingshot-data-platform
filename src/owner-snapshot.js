@@ -25,7 +25,8 @@ function bearerMatches(request, expectedValue) {
   return Boolean(m) && timingSafeEqualStr(m[1], expected);
 }
 export function readonlyTokenOk(request, env) {
-  return bearerMatches(request, env?.OWNER_READONLY_TOKEN);
+  // OWNER_READONLY_TOKEN に加えて、Claude 専用の鍵 CLAUDE_AGENT_TOKEN（2026-12-19）でも通す。未設定・短い値では通らない。
+  return bearerMatches(request, env?.OWNER_READONLY_TOKEN) || bearerMatches(request, env?.CLAUDE_AGENT_TOKEN);
 }
 // JARVIS（オーナーの AI 秘書）専用の鍵（2026-11-21）。Claude 用の鍵と同じ範囲を許すが、監査ログでは JARVIS として残り、
 // Claude 用の鍵とは別に止められる（Cloudflare のシークレット JARVIS_AGENT_TOKEN を消せば JARVIS だけ使えなくなる）。
