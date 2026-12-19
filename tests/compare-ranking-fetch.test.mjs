@@ -17,7 +17,7 @@ test("配線：比較APIは王国番号（権限に関係なく）で予約し�
   assert.match(index, /return await handlePlayerCompareApi\(request, env, executionContext\);/);
   assert.match(index, /compareKids\.push\(raw\.kid\);/);
   assert.match(index, /const rankingPending = isQuietAgentRequest\(request, auth\) \? \[\] : await scheduleCompareRankingFetch\(env, executionContext, compareKids\);/);
-  assert.match(index, /return json\(\{ok:true,players,period_days:30,rankingPending\}\);/);
+  assert.match(index, /return json\(\{ok:true,players,period_days:30,rankingPending,powerStatsPending:powerStatsPending\.length\}\);/);
   const fn = index.slice(index.indexOf("async function scheduleKingdomRankingFetch("), index.indexOf("async function handlePlayerCompareApi("));
   assert.match(fn, /refreshKingdomRankingOnDemand\(env, kid, board, options\)/);
   assert.match(fn, /maxBoards = COMPARE_RANKING_MAX_BOARDS/);
