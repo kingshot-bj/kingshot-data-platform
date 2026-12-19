@@ -176,3 +176,21 @@ export async function loadSnapshotAnalyticsEngine(env, { fetchImpl = fetch } = {
   try { const j = JSON.parse(text); tables = Array.isArray(j?.data) ? j.data.map(r => r.dataset || r.name || Object.values(r)[0]).slice(0, 20) : null; } catch {}
   return { configured: true, ok: res.ok, status: res.status, tables, error: res.ok ? null : text.replace(/\s+/g, " ").slice(0, 200) };
 }
+
+// 鍵の確かめ（2026-12-19）：作業用の鍵が通らないとき、値を見せずに「どこが違うか」だけ返す。認証なしで呼べるので、値・ハッシュは返さない。
+export function agentTokenDiagnosis(request, env) {
+  const header = request.headers.get("authorization") || "";
+  const m = header.match(/^Bearer\s+(\S+)$/i);
+  const sent = m ? m[1] : "";
+  const len = v => String(v || "").length;
+  return {
+    header_present: Boolean(header),
+    bearer_format_ok: Boolean(m),
+    double_bearer: /^Bearer\s+Bearer\s/i.test(header),
+    sent_length: sent.length,
+    claude_token_length: len(env?.CLAUDE_AGENT_TOKEN),
+    owner_token_set: len(env?.OWNER_READONLY_TOKEN) >= READONLY_MIN_TOKEN_LENGTH,
+    min_length: READONLY_MIN_TOKEN_LENGTH,
+    matches: readonlyTokenOk(request, env) || jarvisTokenOk(request, env)
+  };
+}
