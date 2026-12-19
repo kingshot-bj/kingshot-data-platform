@@ -9,6 +9,7 @@ function d1() {
   const raw = new DatabaseSync(":memory:");
   raw.exec("CREATE TABLE user_player_links (link_id TEXT PRIMARY KEY, user_id TEXT, governor_id TEXT, kingdom_id INTEGER, status TEXT)");
   raw.exec(readFileSync(new URL("../migrations/0078_player_power_stats.sql", import.meta.url), "utf8"));
+  raw.exec(readFileSync(new URL("../migrations/0080_power_stats_queued_at.sql", import.meta.url), "utf8"));
   const stmt = sql => { let a = []; const st = {
     bind: (...x) => { a = x; return st; },
     all: async () => ({ results: raw.prepare(sql).all(...a) }),
@@ -124,4 +125,24 @@ test("同盟比較：保存済みの内訳を各同盟に渡し、合計の表�
   const src = fs.readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(src, /a\.powerStats = ps/);
   assert.match(src, /purpose: "ALLIANCE_COMPARE_POWER_STATS"/);
+});
+
+test("予約中（内訳がまだ無い）の人は、cron が2時間のあいだ10分おきに自動で取り直す", async () => {
+  const db = d1();
+  const T0 = 1_800_000_000;
+  await savePowerStats(db, [{ governor_id: "111", kid: 1, stats: null }], T0);
+  let asked = [];
+  const f = async (env, ids) => { asked = ids; return {}; };
+  await runPowerStatsDailyRefresh({ DB: db }, { now: T0 + 300, fetch: f });
+  assert.deepEqual(asked, [], "10分たつまでは取らない");
+  await runPowerStatsDailyRefresh({ DB: db }, { now: T0 + 601, fetch: f });
+  assert.deepEqual(asked, ["111"]);
+  // もう一度空で返っても、最初の予約時刻は変わらない → 2時間を過ぎたら取りに行かない
+  await savePowerStats(db, [{ governor_id: "111", kid: 1, stats: null }], T0 + 3 * 3600);
+  asked = [];
+  await runPowerStatsDailyRefresh({ DB: db }, { now: T0 + 3 * 3600 + 700, fetch: f });
+  assert.deepEqual(asked, []);
+  // 取れたら予約は消える
+  await savePowerStats(db, [{ governor_id: "111", kid: 1, stats: { troop_power: { value: 5, rank: 1 } } }], T0 + 4 * 3600);
+  assert.equal((await loadPowerStats(db, ["111"])).get("111").stats.troop_power.value, 5);
 });
