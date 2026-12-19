@@ -135,7 +135,7 @@ import { recordSystemEvent, systemTraceId, setSystemEventQueue } from "./system-
 import { handleClientTelemetry, clientTelemetryScript, isSameOriginRequest } from "./client-telemetry.js";
 import { socialRunStatus, triggerSocialRun } from "./social-run.js";
 import { playerShareEmbed } from "./player-share.js";
-import { readonlyTokenOk, jarvisTokenOk, readonlyRateLimited, parseSections, scrubSecrets, loadSnapshotUsers, loadSnapshotAudit, loadSnapshotSystem, loadSnapshotCoverage, loadSnapshotProbe, loadSnapshotD1, loadSnapshotAnalyticsEngine } from "./owner-snapshot.js";
+import { agentTokenDiagnosis, readonlyTokenOk, jarvisTokenOk, readonlyRateLimited, parseSections, scrubSecrets, loadSnapshotUsers, loadSnapshotAudit, loadSnapshotSystem, loadSnapshotCoverage, loadSnapshotProbe, loadSnapshotD1, loadSnapshotAnalyticsEngine } from "./owner-snapshot.js";
 import { runAllianceSweep, loadPublicAlliance, renderPublicAlliancePage, loadAllianceSitemapPaths, getAllianceSweepState } from "./alliance-directory.js";
 import { missionActionForPath, recordMissionAction, isMissionUser, loadMissions, loadMissionStats } from "./missions.js";
 import { loadSocialPack, renderSocialCard, renderSocialCover, renderSocialOwnerPage, loadSocialManifest, isSocialMediaKey } from "./social-pack.js";
@@ -5167,6 +5167,7 @@ const worker = {
       if (url.pathname === "/api/owner/kingdom-load-test/cancel") { const guard = await requireOwner(request, env); if (guard.error) return guard.error; return await handleOwnerKingdomLoadTestCancelApi(request, env, guard.auth); }
       if (url.pathname === "/api/owner/kingdom-load-test") { const guard = await requireOwner(request, env); if (guard.error) return guard.error; return await handleOwnerKingdomLoadTestApi(request, env, guard.auth, requestTraceId, processKingdomWatchlistJob, executionContext); }
       if (url.pathname === "/api/owner/discord-diagnostics") return await handleOwnerDiscordDiagnosticsApi(request, env);
+      if (url.pathname === "/api/owner/token-check") return json({ ok: true, ...agentTokenDiagnosis(request, env) });
       if (url.pathname === "/api/owner/snapshot") return await handleOwnerSnapshotApi(request, env);
       if (url.pathname === "/api/owner/users") return await handleOwnerUsersApi(request, env);
       if (url.pathname === "/api/owner/users/watchlists") return await handleOwnerUserWatchlistsApi(request, env);

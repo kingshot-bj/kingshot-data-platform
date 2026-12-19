@@ -90,3 +90,14 @@ test("probe：一覧は実行者・キーを返さない。probe_id の1件だ�
   const fn = src.slice(src.indexOf("export async function loadSnapshotProbe"));
   assert.doesNotMatch(fn.slice(0, fn.indexOf("FROM mightpulse_probe_runs ORDER")), /actor_discord_id|key_id|user_id/, "一覧に実行者・キーを入れない");
 });
+
+test("鍵の確かめ：値は返さず、長さ・形・一致だけ", async () => {
+  const { agentTokenDiagnosis } = await import("../src/owner-snapshot.js");
+  const tok = "a".repeat(40);
+  const req = h => new Request("https://x/api/owner/token-check", { headers: h ? { authorization: h } : {} });
+  const ok = agentTokenDiagnosis(req("Bearer " + tok), { CLAUDE_AGENT_TOKEN: tok });
+  assert.equal(ok.matches, true); assert.equal(ok.sent_length, 40); assert.equal(ok.claude_token_length, 40);
+  assert.equal(agentTokenDiagnosis(req("Bearer Bearer " + tok), { CLAUDE_AGENT_TOKEN: tok }).bearer_format_ok, false);
+  assert.equal(agentTokenDiagnosis(req("Bearer Bearer " + tok), { CLAUDE_AGENT_TOKEN: tok }).double_bearer, true);
+  assert.equal(JSON.stringify(ok).includes(tok), false);
+});
