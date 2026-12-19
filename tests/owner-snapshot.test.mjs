@@ -16,6 +16,19 @@ test("鍵：正しいBearerだけ通す。鍵が未設定・短いときは誰�
   assert.equal(readonlyTokenOk(req({ authorization: "Bearer " }), {}), false);
 });
 
+test("鍵：CLAUDE_AGENT_TOKEN でも通る。空・短い・違う値は通らない。OWNER_READONLY_TOKEN も引き続き通る", () => {
+  const C = "c".repeat(40);
+  const bearer = v => req({ authorization: "Bearer " + v });
+  assert.equal(readonlyTokenOk(bearer(C), { CLAUDE_AGENT_TOKEN: C }), true);
+  assert.equal(readonlyTokenOk(bearer(C), { CLAUDE_AGENT_TOKEN: C, OWNER_READONLY_TOKEN: TOKEN }), true);
+  assert.equal(readonlyTokenOk(bearer(TOKEN), { CLAUDE_AGENT_TOKEN: C, OWNER_READONLY_TOKEN: TOKEN }), true, "従来の鍵も通る");
+  assert.equal(readonlyTokenOk(bearer(C + "x"), { CLAUDE_AGENT_TOKEN: C }), false);
+  assert.equal(readonlyTokenOk(bearer(""), { CLAUDE_AGENT_TOKEN: "" }), false, "空の値では通らない");
+  assert.equal(readonlyTokenOk(req({}), { CLAUDE_AGENT_TOKEN: "" }), false);
+  assert.equal(readonlyTokenOk(bearer("short"), { CLAUDE_AGENT_TOKEN: "short" }), false, "短い鍵は無効");
+  assert.equal(readonlyTokenOk(bearer(C), { OWNER_READONLY_TOKEN: TOKEN }), false, "CLAUDE_AGENT_TOKEN 未設定なら通らない");
+});
+
 test("回数制限：1時間に60回まで", () => {
   resetReadonlyRate();
   const t = Date.parse("2026-11-08T01:00:00Z");
