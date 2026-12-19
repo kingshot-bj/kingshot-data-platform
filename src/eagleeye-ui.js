@@ -141,6 +141,32 @@ export const EAGLEEYE_OTHER_MENU = Object.freeze([
   Object.freeze({ key: "diagnostics", href: "/admin/diagnostics", label: "診断", image: EAGLEEYE_BJNYAN.system, minRole: "ADMIN" })
 ]);
 
+/**
+ * 検索に載せる公開ページ（canonical のあるページ）の「その他」メニュー。2026-12-19 AdSense の再不合格への対応：
+ * 審査する人がメニューを押すとログインの画面ばかりになっていたので、ログインなしで読めるページだけを並べる。
+ */
+export const EAGLEEYE_PUBLIC_MENU = Object.freeze([
+  Object.freeze({ key: "kingdoms", href: "/kingdoms", label: "王国一覧", image: EAGLEEYE_BJNYAN.kingdom }),
+  Object.freeze({ key: "reports", href: "/reports", label: "データレポート", image: EAGLEEYE_BJNYAN.dashboard }),
+  Object.freeze({ key: "guides", href: "/guides", label: "イベントの基本", image: EAGLEEYE_BJNYAN.success }),
+  Object.freeze({ key: "heroCatalog", href: "/hero-catalog", label: "英雄カタログ", image: EAGLEEYE_BJNYAN.player }),
+  Object.freeze({ key: "petCatalog", href: "/pet-catalog", label: "ペットカタログ", image: EAGLEEYE_BJNYAN.player }),
+  Object.freeze({ key: "masterCatalog", href: "/master-catalog", label: "マスターカタログ", image: EAGLEEYE_BJNYAN.player }),
+  Object.freeze({ key: "timeline", href: "/kingdom-timeline", label: "王国タイムライン", image: EAGLEEYE_BJNYAN.kingdom }),
+  Object.freeze({ key: "giftCodes", href: "/gift-codes", label: "ギフトコード", image: EAGLEEYE_BJNYAN.success }),
+  Object.freeze({ key: "heroShards", href: "/tools/hero-shards", label: "欠片計算", image: EAGLEEYE_BJNYAN.success }),
+  Object.freeze({ key: "goldCalc", href: "/tools/gold", label: "黄金計算", image: EAGLEEYE_BJNYAN.success }),
+  Object.freeze({ key: "goldTech", href: "/tools/gold-tech", label: "黄金研究計算", image: EAGLEEYE_BJNYAN.success }),
+  Object.freeze({ key: "news", href: "/news", label: "お知らせ", image: EAGLEEYE_BJNYAN.success }),
+  Object.freeze({ key: "guide", href: "/guide", label: "使い方", image: EAGLEEYE_BJNYAN.success }),
+  Object.freeze({ key: "support", href: "/support", label: "お問い合わせ", image: EAGLEEYE_BJNYAN.error })
+]);
+
+export function renderEagleEyePublicMenu() {
+  const privacy = '<a href="/terms" data-other-key="terms"><span>利用規約</span></a><a href="/privacy" data-other-key="privacy"><span>プライバシーポリシー</span></a><a href="/about" data-other-key="about"><span>運営者情報</span></a>';
+  return EAGLEEYE_PUBLIC_MENU.map(item => `<a href="${item.href}" data-other-key="${item.key}"><img src="${item.image}" alt=""><span>${item.label}</span></a>`).join("") + privacy;
+}
+
 export function renderEagleEyeOtherMenu({ auth = null, includeAccount = true, compact = false } = {}) {
   const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -181,11 +207,17 @@ export function renderEagleEyeOtherMenu({ auth = null, includeAccount = true, co
 
 
 /** Canonical five-item navigation markup shared by home and all page shells. */
-export function renderEagleEyeNavigation({ active = "", badgeId = "globalNavBadge", home = false } = {}) {
+export function renderEagleEyeNavigation({ active = "", badgeId = "globalNavBadge", home = false, publicPage = false } = {}) {
   const cls = home ? "ee-global-nav ee-nav" : "ee-global-nav";
   const iconClass = home ? "ee-nav-icon" : "ee-global-nav-icon";
   const badgeClass = home ? "ee-nav-badge" : "ee-global-nav-badge";
-  const items = [
+  // 公開ページ（検索に載せるページ）は、ログインなしで読めるページへのメニューにする（2026-12-19 AdSense の再不合格への対応）
+  const items = publicPage ? [
+    { key: "home", href: "/", label: "ホーム", icon: "⌂" },
+    { key: "kingdoms", href: "/kingdoms", label: "王国一覧", icon: "♛" },
+    { key: "reports", href: "/reports", label: "レポート", icon: "▤" },
+    { key: "guides", href: "/guides", label: "読み物", icon: "✎" }
+  ] : [
     { key: "home", href: "/", label: "ホーム", icon: "⌂" },
     { key: "ranking", href: "/kingdom/rankings", label: "ランキング", icon: "♛" },
     { key: "search", href: "/players", label: "検索", icon: "⌕" },

@@ -150,8 +150,35 @@ test("薄い王国ページ（開設60日未満・秘境の試練なし）は no
       : sql.includes("kingdom_stats_current") ? (statsRows ? { results: statsRows } : Promise.reject(new Error("x")))
       : sql.includes("kvk_mystic_summary") ? { results: mysticRows } : { results: [] }
   }) });
-  const ids = await loadIndexableKingdomIds(fakeDb([{ kid: 1, age_days: 300 }, { kid: 2, age_days: 10 }, { kid: 3, age_days: 20 }], [{ kid: 3, season: 24, boards_json: JSON.stringify({ coliseum: { best: 100 } }), fetched_at: 1 }]));
+  const ids = await loadIndexableKingdomIds(fakeDb([{ kid: 1, age_days: 300, power: 30 }, { kid: 2, age_days: 10, power: 20 }, { kid: 3, age_days: 20, power: 10 }], [{ kid: 3, season: 24, boards_json: JSON.stringify({ coliseum: { best: 100 } }), fetched_at: 1 }]));
   assert.deepEqual(ids, [1, 3], "開設10日・秘境なしの王国2だけ外す");
   const index = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(index, /renderSitemapXml\(publicOrigin\(request, env\), await loadIndexableKingdomIds\(env\.DB\)/);
+});
+
+test("検索に載せる王国は総力の上位300まで（2026-12-19 AdSense の再不合格への対応）。ページは見られる", async () => {
+  const { isThinKingdom, loadIndexableKingdomIds, INDEXABLE_KINGDOM_TOP } = await import("../src/public-pages.js");
+  const { injectAdsense } = await import("../src/adsense.js");
+  assert.equal(INDEXABLE_KINGDOM_TOP, 300);
+  assert.equal(isThinKingdom({ age: 400, hasMystic: true, powerRank: 300 }), false);
+  assert.equal(isThinKingdom({ age: 400, hasMystic: true, powerRank: 301 }), true);
+  assert.equal(isThinKingdom({ age: 400, powerRank: null }), false, "順位が分からないときは今までの条件だけ");
+  const low = renderPublicKingdomPage(1524, { ...data, insights: { ...(data.insights || {}), total: 2000, powerRank: 1200 } }, { origin: "https://eagleeye-ks.com" });
+  assert.match(low, /<meta name="robots" content="noindex">/);
+  assert.equal(injectAdsense(low, "pub-1234567890123456"), low, "下位の王国のページに広告タグを入れない");
+  const top = renderPublicKingdomPage(1524, { ...data, insights: { ...(data.insights || {}), total: 2000, powerRank: 12 } }, { origin: "https://eagleeye-ks.com" });
+  assert.match(top, /rel="canonical"/);
+
+  const kids = Array.from({ length: 350 }, (_, i) => ({ kid: i + 1 }));
+  const db = { prepare: sql => ({
+    bind: () => ({ all: async () => ({ results: [] }), first: async () => null }),
+    all: async () => sql.includes("kingdom_catalog") ? { results: kids }
+      : sql.includes("kingdom_stats_current") ? { results: kids.map(k => ({ kid: k.kid, age_days: 500, power: 1000 - k.kid })) }
+      : { results: [] }
+  }) };
+  const { resetKingdomInsightsCache, resetKingdomMysticCache } = await import("../src/kingdom-insights.js");
+  resetKingdomInsightsCache(); resetKingdomMysticCache();  // 前のテストの集計を使わない
+  const ids = await loadIndexableKingdomIds(db);
+  assert.equal(ids.length, 300);
+  assert.deepEqual([ids[0], ids.at(-1)], [1, 300], "総力の大きい順に上位300だけ");
 });
