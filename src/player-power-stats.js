@@ -163,3 +163,26 @@ export async function runPowerStatsDailyRefresh(env, { now = Math.floor(Date.now
   if (!ids.length) return { refreshed: 0 };
   return fetch(env, ids, { purpose: "PLAYER_POWER_STATS_DAILY", reserveKeys: 2 });
 }
+
+// 管理：内訳が取れない人の原因を見る（MightPulse の返事をそのまま要約して返す・2026-12-21）。取れた分は保存もする。
+export async function inspectPowerStats(env, ids, { wait = 0, collect = collectMightPulseThroughGuards, now = Math.floor(Date.now() / 1000) } = {}) {
+  const list = [...new Set((ids || []).map(String).filter(x => /^\d{3,20}$/.test(x)))].slice(0, BATCH);
+  if (!list.length) return { ok: false, error: "IDS_REQUIRED" };
+  const query = { ids: list.join(",") };
+  if (wait > 0) query.wait = String(Math.min(30, Math.floor(wait)));
+  const { result } = await collect(env, { path: "/players/stats", endpoint: "/players/stats", query, targetType: "PLAYER", targetId: list[0], purpose: "ADMIN_POWER_STATS_INSPECT", reserveKeys: 0, useGlobalSemaphore: false });
+  const body = result?.data || {};
+  const players = Array.isArray(body.players) ? body.players : [];
+  await savePowerStats(env.DB, players, now);
+  return {
+    ok: true,
+    requested: list.length,
+    refresh: body.refresh ?? null,
+    pending: body.pending ?? null,
+    not_found: body.not_found ?? null,
+    failed: body.failed ?? null,
+    retry_after: body.retry_after ?? null,
+    players: players.map(p => ({ governor_id: String(p.governor_id ?? ""), kid: p.kid ?? null, has_stats: Boolean(normalizePowerStats(p.stats)), stats_null: p.stats == null, refresh: p.refresh ?? null, fresh: p.fresh ?? null, retry_after: p.retry_after ?? null, keys: Object.keys(p).filter(k => k !== "stats") })),
+    top_keys: Object.keys(body)
+  };
+}

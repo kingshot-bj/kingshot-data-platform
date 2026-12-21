@@ -146,3 +146,13 @@ test("予約中（内訳がまだ無い）の人は、cron が2時間のあい�
   await savePowerStats(db, [{ governor_id: "111", kid: 1, stats: { troop_power: { value: 5, rank: 1 } } }], T0 + 4 * 3600);
   assert.equal((await loadPowerStats(db, ["111"])).get("111").stats.troop_power.value, 5);
 });
+
+test("管理：内訳が取れない原因を見る（MightPulse の返事の要約・50人まで）", async () => {
+  const { inspectPowerStats } = await import("../src/player-power-stats.js");
+  const db = d1();
+  let q = null;
+  const r = await inspectPowerStats({ DB: db }, ["111", "222", "x"], { wait: 99, now: 1_800_000_000, collect: async (env, o) => { q = o.query; return { result: { data: { players: [{ governor_id: 111, stats: null, refresh: "failed" }, { governor_id: 222, stats: { troop_power: { value: 1, rank: 2 } } }], refresh: { failed: 1 }, pending: [] } } }; } });
+  assert.equal(q.ids, "111,222"); assert.equal(q.wait, "30");
+  assert.deepEqual(r.players.map(p => [p.governor_id, p.has_stats, p.refresh]), [["111", false, "failed"], ["222", true, null]]);
+  assert.deepEqual(r.refresh, { failed: 1 });
+});
