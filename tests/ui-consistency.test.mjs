@@ -42,3 +42,15 @@ test("back links use the same wording", async () => {
     }
   }
 });
+
+test("検索に載せる公開ページはログインなしで読めるページのメニューにする（AdSense 対策）", async () => {
+  const { renderEagleEyeNavigation, renderEagleEyePublicMenu } = await import("../src/eagleeye-ui.js");
+  const pub = renderEagleEyeNavigation({ publicPage: true });
+  for (const href of ["/kingdoms", "/reports", "/guides"]) assert.ok(pub.includes(`href="${href}"`), href);
+  for (const href of ["/players", "/watchlist", "/kingdom/rankings"]) assert.ok(!pub.includes(`href="${href}"`), href);
+  const normal = renderEagleEyeNavigation({});
+  assert.ok(normal.includes('href="/watchlist"'));
+  const menu = renderEagleEyePublicMenu();
+  for (const href of ["/kingdoms", "/hero-catalog", "/about", "/privacy"]) assert.ok(menu.includes(`href="${href}"`), href);
+  for (const href of ["/watchlist", "/my-player", "/invite", "/settings"]) assert.ok(!menu.includes(`href="${href}`), href);
+});
