@@ -80,13 +80,13 @@ export function stalePowerStatIds(ids, stored, now = Math.floor(Date.now() / 100
 }
 
 // MightPulse から取って保存する（API Pool のキーを使う）。50人ずつ。
-export async function fetchPowerStats(env, ids, { purpose = "PLAYER_POWER_STATS", reserveKeys = 1, collect = collectMightPulseThroughGuards, now = () => Math.floor(Date.now() / 1000) } = {}) {
+export async function fetchPowerStats(env, ids, { purpose = "PLAYER_POWER_STATS", reserveKeys = 1, collect = collectMightPulseThroughGuards, now = () => Math.floor(Date.now() / 1000), wait = 0 } = {}) {
   const list = [...new Set((ids || []).map(String).filter(x => /^\d{3,20}$/.test(x)))];
   const summary = { requested: list.length, saved: 0, pending: 0, notFound: 0, failed: 0, errors: [] };
   for (let i = 0; i < list.length; i += BATCH) {
     const chunk = list.slice(i, i + BATCH);
     try {
-      const { result } = await collect(env, { path: "/players/stats", endpoint: "/players/stats", query: { ids: chunk.join(",") }, targetType: "PLAYER", targetId: chunk[0], purpose, reserveKeys, useGlobalSemaphore: false });
+      const { result } = await collect(env, { path: "/players/stats", endpoint: "/players/stats", query: wait > 0 ? { ids: chunk.join(","), wait: String(Math.min(30, Math.floor(wait))) } : { ids: chunk.join(",") }, targetType: "PLAYER", targetId: chunk[0], purpose, reserveKeys, useGlobalSemaphore: false });
       const body = result?.data || {};
       const players = Array.isArray(body.players) ? body.players : (body.stats !== undefined && body.governor_id ? [body] : []);
       await savePowerStats(env.DB, players, now());
@@ -159,9 +159,14 @@ export async function runPowerStatsDailyRefresh(env, { now = Math.floor(Date.now
   const { results: queued = [] } = await env.DB.prepare(
     "SELECT governor_id AS id FROM player_power_stats WHERE stats_json IS NULL AND queued_at > ? AND fetched_at < ? ORDER BY queued_at LIMIT ?"
   ).bind(now - POWER_STATS_QUEUE_RETRY_SECONDS, now - POWER_STATS_STALE_SECONDS, maxPerRun).all().catch(() => ({ results: [] }));
-  const ids = [...new Set([...queued, ...results].map(r => String(r.id)))].slice(0, maxPerRun);
-  if (!ids.length) return { refreshed: 0 };
-  return fetch(env, ids, { purpose: "PLAYER_POWER_STATS_DAILY", reserveKeys: 2 });
+  // 予約中の人は wait を付ける：付けないと MightPulse は予約し直すだけで、何度呼んでも空のまま（2026-12-25 本番で確認。wait=20 なら全員取れた）
+  const queuedIds = [...new Set(queued.map(r => String(r.id)))].slice(0, maxPerRun);
+  const dailyIds = [...new Set(results.map(r => String(r.id)))].filter(id => !queuedIds.includes(id)).slice(0, Math.max(0, maxPerRun - queuedIds.length));
+  if (!queuedIds.length && !dailyIds.length) return { refreshed: 0 };
+  const out = {};
+  if (queuedIds.length) out.queued = await fetch(env, queuedIds, { purpose: "PLAYER_POWER_STATS_QUEUED", reserveKeys: 2, wait: 20 });
+  if (dailyIds.length) out.daily = await fetch(env, dailyIds, { purpose: "PLAYER_POWER_STATS_DAILY", reserveKeys: 2 });
+  return out;
 }
 
 // 管理：内訳が取れない人の原因を見る（MightPulse の返事をそのまま要約して返す・2026-12-21）。取れた分は保存もする。

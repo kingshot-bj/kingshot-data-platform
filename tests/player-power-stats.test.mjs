@@ -132,11 +132,13 @@ test("予約中（内訳がまだ無い）の人は、cron が2時間のあい�
   const T0 = 1_800_000_000;
   await savePowerStats(db, [{ governor_id: "111", kid: 1, stats: null }], T0);
   let asked = [];
-  const f = async (env, ids) => { asked = ids; return {}; };
+  let opts = null;
+  const f = async (env, ids, o) => { asked = ids; opts = o; return {}; };
   await runPowerStatsDailyRefresh({ DB: db }, { now: T0 + 300, fetch: f });
   assert.deepEqual(asked, [], "10分たつまでは取らない");
   await runPowerStatsDailyRefresh({ DB: db }, { now: T0 + 601, fetch: f });
   assert.deepEqual(asked, ["111"]);
+  assert.equal(opts.wait, 20, "予約中の人は wait を付ける（付けないと空のまま）");
   // もう一度空で返っても、最初の予約時刻は変わらない → 2時間を過ぎたら取りに行かない
   await savePowerStats(db, [{ governor_id: "111", kid: 1, stats: null }], T0 + 3 * 3600);
   asked = [];
@@ -155,4 +157,10 @@ test("管理：内訳が取れない原因を見る（MightPulse の返事の要
   assert.equal(q.ids, "111,222"); assert.equal(q.wait, "30");
   assert.deepEqual(r.players.map(p => [p.governor_id, p.has_stats, p.refresh]), [["111", false, "failed"], ["222", true, null]]);
   assert.deepEqual(r.refresh, { failed: 1 });
+});
+
+test("wait を付けると MightPulse に渡す（30秒まで）", async () => {
+  let q = null;
+  await fetchPowerStats({ DB: d1() }, ["111"], { wait: 50, collect: async (env, o) => { q = o.query; return { result: { data: { players: [] } } }; } });
+  assert.equal(q.wait, "30");
 });
