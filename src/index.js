@@ -115,7 +115,7 @@ import { joinDiscordSupportGuild, getDiscordConfigCheck } from "./discord-oauth.
 import { handleGuestSupportApi, renderGuestSupportPage, handleSupportApi, handleSupportContextApi, handleSupportMembershipApi, handleSupportInteraction, registerSupportCommands, SUPPORT_CATALOG } from "./discord-support.js";
 import { normalizeCompareGovernorIds, buildPlayerCompareSeries, extractOptionalPlayerAssets } from "./player-compare.js";
 import { runMightPulseUpdates } from "./mightpulse-updates.js";
-import { loadPowerStats, stalePowerStatIds, fetchPowerStats, powerStatLeaderboardEntries, loadPowerStatsGrowth, renderPowerStatsSection, runPowerStatsDailyRefresh } from "./player-power-stats.js";
+import { inspectPowerStats, loadPowerStats, stalePowerStatIds, fetchPowerStats, powerStatLeaderboardEntries, loadPowerStatsGrowth, renderPowerStatsSection, runPowerStatsDailyRefresh } from "./player-power-stats.js";
 import { handleApiRawDataApi, handleApiRawHistoryApi, renderApiRawDataPage } from "./api-raw-inspector.js";
 import { renderAdminDataCoveragePage } from "./admin-data-coverage.js";
 import { renderKingdomCatalogPage } from "./kingdom-catalog-page.js";
@@ -5132,6 +5132,13 @@ const worker = {
       if (url.pathname === "/api/support") { const auth = await getAuthenticatedUser(request, env); return await handleSupportApi(request, env, auth); } if (url.pathname === "/api/support/context") { const auth = await getAuthenticatedUser(request, env); return await handleSupportContextApi(request, env, auth); } if (url.pathname === "/api/support/membership") { const auth = await getAuthenticatedUser(request, env); return await handleSupportMembershipApi(request, env, auth); }
       if (url.pathname === "/api/me") return await handleMe(request, env);
       if (url.pathname === "/api/admin/mightpulse/player") return await handleMightPulsePlayerTest(request, env);
+      if (url.pathname === "/api/admin/mightpulse/power-stats") {
+        // 内訳が取れない人の原因を見る（ADMIN・OWNER・最大50人）。?ids=1,2,3&wait=20
+        const auth = await getAuthenticatedUser(request, env);
+        if (!auth || auth.status !== "ACTIVE" || (auth.role !== "ADMIN" && auth.role !== "OWNER")) return json({ ok: false, error: "ADMIN_REQUIRED" }, 403);
+        try { return json(await inspectPowerStats(env, String(url.searchParams.get("ids") || "").split(","), { wait: Number(url.searchParams.get("wait") || 0) })); }
+        catch (error) { return json({ ok: false, error: String(error?.code || error?.message || error).slice(0, 160) }, 502); }
+      }
       if (url.pathname === "/api/admin/mightpulse-probe") return await handleMightPulseProbeApi(request, env);
       if (url.pathname === "/api/admin/mightpulse-research") return await handleMightPulseResearchApi(request, env);
       if (url.pathname === "/api/admin/rankings/player") return await handleRankingPlayerTest(request, env);
