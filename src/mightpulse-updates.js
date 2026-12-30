@@ -86,11 +86,61 @@ export async function dispatchMightPulseUpdates(env, { fetchImpl = fetch, now = 
   return { pending: results.length, sent };
 }
 
+// ---- API の説明ページ（https://api.mightpulse.com/）の変更 ----
+// お知らせのあとで説明ページに載ることがある（2026-12-22 の人気度・古代の試練）。6時間おきにページを読み、
+// 文が増えた・消えたら、その差分をお知らせと同じ流れ（mightpulse_updates → Actions → Claude が判断・PR）に乗せる（主人 2026-12-30）。
+export const MIGHTPULSE_DOCS_URL = "https://api.mightpulse.com/";
+const DOCS_INTERVAL_SECONDS = 6 * 3600;
+
+// ページの HTML → 比べるための文の並び（スクリプト・スタイルは除く）
+export function docsSentences(html) {
+  const text = String(html || "")
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<\/(p|li|h[1-6]|tr|div|pre|section)>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  return text.split(/\n|(?<=[.!?])\s+(?=[A-Z])/).map(x => x.replace(/\s+/g, " ").trim()).filter(x => x.length >= 3);
+}
+
+// 前回との差分（増えた文・消えた文）。同じなら null。
+export function docsDiff(before, after) {
+  const a = new Set(before || []), b = new Set(after || []);
+  const added = [...b].filter(x => !a.has(x)), removed = [...a].filter(x => !b.has(x));
+  if (!added.length && !removed.length) return null;
+  return { added, removed };
+}
+
+export async function checkMightPulseDocs(env, { fetchImpl = fetch, now = Math.floor(Date.now() / 1000) } = {}) {
+  if (!env?.DB) return { skipped: "NOT_CONFIGURED" };
+  const last = Number(await getState(env.DB, "docs_checked_at")) || 0;
+  if (last && now - last < DOCS_INTERVAL_SECONDS) return { skipped: "NOT_YET" };
+  await setState(env.DB, "docs_checked_at", now, now);
+  const res = await fetchImpl(MIGHTPULSE_DOCS_URL, { headers: { "user-agent": "EagleEye (eagleeye-ks.com)" } });
+  if (!res.ok) throw new Error(`mightpulse docs: HTTP ${res.status}`);
+  const sentences = docsSentences(await res.text());
+  if (sentences.length < 50) return { skipped: "TOO_SHORT", sentences: sentences.length }; // 壊れたページ・エラーページで「全部消えた」と言わない
+  let before = null; try { before = JSON.parse(await getState(env.DB, "docs_sentences") || "null"); } catch {}
+  await setState(env.DB, "docs_sentences", JSON.stringify(sentences), now);
+  if (!Array.isArray(before)) return { baseline: true, sentences: sentences.length }; // 初めての回は記録だけ
+  const diff = docsDiff(before, sentences);
+  if (!diff) return { changed: false };
+  const content = [
+    `MightPulse の API の説明ページ（${MIGHTPULSE_DOCS_URL}）が変わりました。`,
+    diff.added.length ? `\n## 増えた文（${diff.added.length}）\n` + diff.added.map(x => "+ " + x).join("\n") : "",
+    diff.removed.length ? `\n## 消えた文（${diff.removed.length}）\n` + diff.removed.map(x => "- " + x).join("\n") : ""
+  ].join("\n").slice(0, 6000);
+  const id = `docs-${new Date(now * 1000).toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
+  await env.DB.prepare("INSERT OR IGNORE INTO mightpulse_updates (message_id, posted_at, content, saved_at) VALUES (?, ?, ?, ?)").bind(id, now, content, now).run();
+  return { changed: true, added: diff.added.length, removed: diff.removed.length };
+}
+
 export async function runMightPulseUpdates(env, opts = {}) {
   const read = await readMightPulseUpdates(env, opts).catch(error => ({ error: error?.message || String(error) }));
   if (read.error) console.warn("mightpulse_updates_read_failed", read.error);
+  const docs = await checkMightPulseDocs(env, opts).catch(error => ({ error: error?.message || String(error) }));
+  if (docs.error) console.warn("mightpulse_docs_check_failed", docs.error);
   const dispatched = env?.DB ? await dispatchMightPulseUpdates(env, opts) : { skipped: "NOT_CONFIGURED" };
-  return { read, dispatched };
+  return { read, docs, dispatched };
 }
 
 export async function listMightPulseUpdates(db, limit = 30) {
