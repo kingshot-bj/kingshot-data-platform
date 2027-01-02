@@ -63,3 +63,24 @@ test("Actions：投稿の文はシェルに直接埋め込まない・Claude は
   const src = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(src, /runMightPulseUpdates\(env\)/);
 });
+
+test("説明ページ：初回は記録だけ・変わったら差分をお知らせとして積む・6時間おき", async () => {
+  const { checkMightPulseDocs, docsSentences } = await import("../src/mightpulse-updates.js");
+  const env = { DB: d1() };
+  const base = Array.from({ length: 60 }, (_, i) => `<p>Line number ${i} about the API.</p>`).join("");
+  let html = `<html><script>var x=1</script>${base}</html>`;
+  const fetchImpl = async () => ({ ok: true, status: 200, text: async () => html });
+  assert.equal(docsSentences(html).some(x => x.includes("var x")), false);
+  assert.equal((await checkMightPulseDocs(env, { fetchImpl, now: 1000 })).baseline, true);
+  assert.equal((await checkMightPulseDocs(env, { fetchImpl, now: 2000 })).skipped, "NOT_YET");
+  assert.equal((await checkMightPulseDocs(env, { fetchImpl, now: 1000 + 6 * 3600 })).changed, false);
+  html = `<html>${base}<p>Popularity is in include=base.</p></html>`;
+  const r = await checkMightPulseDocs(env, { fetchImpl, now: 1000 + 12 * 3600 });
+  assert.deepEqual([r.changed, r.added, r.removed], [true, 1, 0]);
+  const rows = await listMightPulseUpdates(env.DB);
+  assert.match(rows[0].message_id, /^docs-/);
+  assert.match(rows[0].content, /\+ Popularity is in include=base\./);
+  // 壊れたページでは「全部消えた」と言わない
+  html = "<html>error</html>";
+  assert.equal((await checkMightPulseDocs(env, { fetchImpl, now: 1000 + 18 * 3600 })).skipped, "TOO_SHORT");
+});
